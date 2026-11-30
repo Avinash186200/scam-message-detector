@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/Avinash186200/scam-message-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Avinash186200/scam-message-detector/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)
 
 Detect scam SMS and WhatsApp messages written in English, Hindi and Hinglish. We compare four approaches on one labelled set: keyword rules, TF-IDF with logistic regression, a small multilingual embedding model with a linear head, and an LLM classifier. A fifth step explains which red flags a message shows and what to do next. The data is synthetic, and the test set uses templates the models never saw.
 

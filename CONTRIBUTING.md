@@ -14,7 +14,9 @@ Thanks for taking a look. We judge changes on three things: they keep CI offline
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"            # minimum versions, as a user would
+# or, to match CI exactly:
+pip install -r requirements-ci.txt && pip install --no-deps -e .
 ruff check src tests
 pytest -q
 ```
