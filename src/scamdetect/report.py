@@ -88,6 +88,11 @@ def run(
     return result
 
 
+def _label(name: str, m: dict) -> str:
+    """Row label; the offline LLM row is marked [mock] in every table so it is never read as an LLM result."""
+    return LABELS[name] + (" [mock]" if name == "llm" and "mock" in m.get("backend", "") else "")
+
+
 def _pct(x: float) -> str:
     return f"{100 * x:.1f}"
 
@@ -115,7 +120,7 @@ def render_markdown(res: dict) -> str:
     for name, m in res["methods"].items():
         t = m["test_at_tuned"]
         b = t["bootstrap_95"]
-        label = LABELS[name] + (" [mock]" if name == "llm" and "mock" in m.get("backend", "") else "")
+        label = _label(name, m)
         lines.append(
             f"| {label} | {m['threshold_tuned_on_train']:.2f} | {_pct(t['scam']['precision'])} | "
             f"{_pct(t['scam']['recall'])} | {_pct(t['scam']['f1'])} | {_pct(t['legit']['f1'])} | "
@@ -139,7 +144,7 @@ def render_markdown(res: dict) -> str:
     for name, m in res["methods"].items():
         t = m["test_at_0.5"]
         lines.append(
-            f"| {LABELS[name]} | {_pct(t['scam']['precision'])} | {_pct(t['scam']['recall'])} | "
+            f"| {_label(name, m)} | {_pct(t['scam']['precision'])} | {_pct(t['scam']['recall'])} | "
             f"{_pct(t['macro_f1'])} | {t['fn']} | {t['fp']} | {t['cost']['per_1000_messages']:g} |"
         )
     lines += [
@@ -152,12 +157,12 @@ def render_markdown(res: dict) -> str:
     for name, m in res["methods"].items():
         bl = m["test_at_tuned"]["by_language"]
         cells = [f"{_pct(bl[lang]['scam']['f1'])} / {_pct(bl[lang]['legit']['f1'])}" for lang in bl]
-        lines.append(f"| {LABELS[name]} | " + " | ".join(cells) + " |")
+        lines.append(f"| {_label(name, m)} | " + " | ".join(cells) + " |")
     lines += ["", "## Confusion matrices (held-out, tuned threshold)", ""]
     for name, m in res["methods"].items():
         (tn, fp), (fn, tp) = m["test_at_tuned"]["confusion"]["matrix"]
         lines += [
-            f"**{LABELS[name]}**",
+            f"**{_label(name, m)}**",
             "",
             "| | predicted legit | predicted scam |",
             "|---|---|---|",
@@ -175,7 +180,7 @@ def render_markdown(res: dict) -> str:
         ]
         for name, m in learned.items():
             lines.append(
-                f"| {LABELS[name]} | {_pct(m['train_fit_macro_f1'])} | "
+                f"| {_label(name, m)} | {_pct(m['train_fit_macro_f1'])} | "
                 f"{_pct(m['random_split_at_0.5']['macro_f1'])} | {_pct(m['test_at_0.5']['macro_f1'])} |"
             )
         lines.append("")
@@ -184,18 +189,18 @@ def render_markdown(res: dict) -> str:
     lines += ["| method | " + " | ".join(cats) + " |", "|---|" + "---|" * len(cats)]
     for name, m in res["methods"].items():
         r = m["test_at_tuned"]["scam_recall_by_category"]
-        lines.append(f"| {LABELS[name]} | " + " | ".join(_pct(r[c]) for c in cats) + " |")
+        lines.append(f"| {_label(name, m)} | " + " | ".join(_pct(r[c]) for c in cats) + " |")
     lines += ["", "## Legitimate messages flagged as scam, by category (held-out, tuned threshold)", ""]
     cats = sorted({c for m in res["methods"].values() for c in m["test_at_tuned"]["legit_flag_rate_by_category"]})
     lines += ["| method | " + " | ".join(cats) + " |", "|---|" + "---|" * len(cats)]
     for name, m in res["methods"].items():
         r = m["test_at_tuned"]["legit_flag_rate_by_category"]
-        lines.append(f"| {LABELS[name]} | " + " | ".join(_pct(r[c]) for c in cats) + " |")
+        lines.append(f"| {_label(name, m)} | " + " | ".join(_pct(r[c]) for c in cats) + " |")
     lines += ["", "## Where the errors are (held-out templates with any error, tuned threshold)", ""]
     for name, m in res["methods"].items():
         errs = m["test_at_tuned"]["errors_by_template"]
         shown = ", ".join(f"`{k}` {v}" for k, v in list(errs.items())[:8]) or "none"
-        lines.append(f"- {LABELS[name]}: {shown}")
+        lines.append(f"- {_label(name, m)}: {shown}")
     extra = []
     if "embed" in res["methods"]:
         extra.append(f"- embedding encoder: `{res['methods']['embed']['encoder']}`")

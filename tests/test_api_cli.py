@@ -84,3 +84,10 @@ def test_cli_evaluate_small(tmp_path):
     assert set(res["methods"]) == {"rules", "tfidf", "embed", "llm"}
     assert res["data"]["synthetic"] is True
     assert (tmp_path / "RESULTS.md").read_text(encoding="utf-8").startswith("# Results (synthetic data)")
+
+
+def test_mock_llm_row_is_labelled_in_every_table(tmp_path):
+    args = ["evaluate", "--methods", "rules,llm", "--variants", "2", "--out", str(tmp_path)]
+    assert main(args) == 0
+    md = (tmp_path / "RESULTS.md").read_text(encoding="utf-8")
+    assert md.count("(d) LLM classifier") == md.count("(d) LLM classifier [mock]") >= 7

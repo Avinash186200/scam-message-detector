@@ -23,7 +23,7 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 | (a) keyword/regex rules | 99.2 | 91.7 | 95.7 | 24 | 2 | 1996.7 |
 | (b) TF-IDF + logistic regression | 92.0 | 95.8 | 94.0 | 12 | 24 | 1036.5 |
 | (c) multilingual embeddings + linear head | 87.0 | 95.5 | 91.0 | 13 | 41 | 1147.8 |
-| (d) LLM classifier | 99.2 | 91.7 | 95.7 | 24 | 2 | 1996.7 |
+| (d) LLM classifier [mock] | 99.2 | 91.7 | 95.7 | 24 | 2 | 1996.7 |
 
 ## Per language (held-out, tuned threshold): scam F1 / legit F1
 
@@ -32,7 +32,7 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 | (a) keyword/regex rules | 86.2 / 87.3 | 86.5 / 81.9 | 82.0 / 75.9 |
 | (b) TF-IDF + logistic regression | 85.7 / 82.6 | 99.0 / 99.0 | 94.1 / 94.1 |
 | (c) multilingual embeddings + linear head | 77.7 / 65.8 | 72.5 / 40.6 | 66.4 / 18.5 |
-| (d) LLM classifier | 86.2 / 87.3 | 86.5 / 81.9 | 82.0 / 75.9 |
+| (d) LLM classifier [mock] | 86.2 / 87.3 | 86.5 / 81.9 | 82.0 / 75.9 |
 
 ## Confusion matrices (held-out, tuned threshold)
 
@@ -57,7 +57,7 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 | true legit | 89 | 225 |
 | true scam | 0 | 288 |
 
-**(d) LLM classifier**
+**(d) LLM classifier [mock]**
 
 | | predicted legit | predicted scam |
 |---|---|---|
@@ -78,7 +78,7 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 | (a) keyword/regex rules | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 66.7 |
 | (b) TF-IDF + logistic regression | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
 | (c) multilingual embeddings + linear head | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
-| (d) LLM classifier | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 66.7 |
+| (d) LLM classifier [mock] | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 66.7 |
 
 ## Legitimate messages flagged as scam, by category (held-out, tuned threshold)
 
@@ -87,14 +87,14 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 | (a) keyword/regex rules | 0.0 | 0.0 | 52.8 | 66.7 | 66.7 | 0.0 | 41.7 | 0.0 | 13.9 |
 | (b) TF-IDF + logistic regression | 0.0 | 0.0 | 2.8 | 33.3 | 0.0 | 100.0 | 0.0 | 0.0 | 19.4 |
 | (c) multilingual embeddings + linear head | 41.7 | 86.1 | 63.9 | 33.3 | 86.1 | 100.0 | 80.6 | 77.8 | 83.3 |
-| (d) LLM classifier | 0.0 | 0.0 | 52.8 | 66.7 | 66.7 | 0.0 | 41.7 | 0.0 | 13.9 |
+| (d) LLM classifier [mock] | 0.0 | 0.0 | 52.8 | 66.7 | 66.7 | 0.0 | 41.7 | 0.0 | 13.9 |
 
 ## Where the errors are (held-out templates with any error, tuned threshold)
 
 - (a) keyword/regex rules: `delivery_update-hinglish-0` 12, `fraud_advisory-en-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `promo-hi-0` 12, `upi_collect-en-1` 12, `delivery_update-hi-1` 4
 - (b) TF-IDF + logistic regression: `fraud_advisory-en-0` 12, `personal-en-1` 12, `personal-hinglish-1` 12, `upi_credit-en-0` 7, `personal-hi-0` 2, `delivery_update-en-1` 1
 - (c) multilingual embeddings + linear head: `bank_otp-hinglish-1` 12, `bill_reminder-hi-2` 12, `bill_reminder-hinglish-2` 12, `delivery_update-hinglish-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `personal-en-1` 12
-- (d) LLM classifier: `delivery_update-hinglish-0` 12, `fraud_advisory-en-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `promo-hi-0` 12, `upi_collect-en-1` 12, `delivery_update-hi-1` 4
+- (d) LLM classifier [mock]: `delivery_update-hinglish-0` 12, `fraud_advisory-en-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `promo-hi-0` 12, `upi_collect-en-1` 12, `delivery_update-hi-1` 4
 
 ## Run details
 
