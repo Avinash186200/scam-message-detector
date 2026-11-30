@@ -1,0 +1,86 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from scamdetect import api
+from scamdetect.cli import main
+from scamdetect.detector import Detector
+
+SCAM = "Dear customer your PQR Bank account will be blocked today. Update KYC now: http://kyc-update-now.example/ab12"
+LEGIT = "Ghar safely pahunch gaya. Dinner ke baad call karta hoon."
+
+
+@pytest.fixture(scope="module")
+def client(monkeypatch_module):
+    monkeypatch_module.delenv("SCAMDETECT_METHOD", raising=False)
+    monkeypatch_module.delenv("SCAMDETECT_THRESHOLD", raising=False)
+    api.get_detector.cache_clear()
+    with TestClient(api.app) as c:
+        yield c
+    api.get_detector.cache_clear()
+
+
+@pytest.fixture(scope="module")
+def monkeypatch_module():
+    mp = pytest.MonkeyPatch()
+    yield mp
+    mp.undo()
+
+
+def test_healthz(client):
+    assert client.get("/healthz").json()["status"] == "ok"
+
+
+def test_classify_scam_and_legit(client):
+    r = client.post("/classify", json={"text": SCAM}).json()
+    assert r["label"] == "scam" and r["method"] == "tfidf"
+    assert any("1930" in a for a in r["explanation"]["advice"])
+    r2 = client.post("/classify", json={"text": LEGIT, "explain": False}).json()
+    assert r2["label"] == "legit" and r2["explanation"] is None
+
+
+def test_classify_validates_input(client):
+    assert client.post("/classify", json={"text": ""}).status_code == 422
+    assert client.post("/classify", json={"text": "x" * 2001}).status_code == 422
+
+
+@pytest.mark.parametrize("method", ["rules", "llm"])
+def test_detector_other_methods(method):
+    det = Detector.build(method)
+    assert det.classify(SCAM).label == "scam"
+    assert det.classify(LEGIT).label == "legit"
+
+
+def test_detector_fake_embeddings_runs():
+    det = Detector.build("embed", fake_embeddings=True, variants=3)
+    v = det.classify(SCAM)
+    assert 0.0 <= v.p_scam <= 1.0 and v.explanation is not None
+
+
+def test_classifier_label_wins_over_explainer():
+    det = Detector.build("rules", threshold=0.0)  # every message is "scam"
+    v = det.classify(LEGIT)
+    assert v.label == "scam" and v.explanation.verdict == "scam"
+    assert v.explanation.red_flags and any("1930" in a for a in v.explanation.advice)
+
+
+def test_cli_generate_classify_explain(tmp_path, capsys):
+    out = tmp_path / "m.jsonl"
+    assert main(["generate", "--out", str(out), "--variants", "2"]) == 0
+    assert out.exists()
+    capsys.readouterr()
+    assert main(["classify", SCAM, "--method", "rules"]) == 0
+    assert json.loads(capsys.readouterr().out)["label"] == "scam"
+    assert main(["explain", SCAM, "--method", "rules"]) == 0
+    text = capsys.readouterr().out
+    assert "Verdict: SCAM" in text and "1930" in text and "cybercrime.gov.in" in text
+
+
+def test_cli_evaluate_small(tmp_path):
+    args = ["evaluate", "--methods", "rules,tfidf,embed,llm", "--fake-embeddings", "--variants", "3"]
+    assert main(args + ["--out", str(tmp_path)]) == 0
+    res = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
+    assert set(res["methods"]) == {"rules", "tfidf", "embed", "llm"}
+    assert res["data"]["synthetic"] is True
+    assert (tmp_path / "RESULTS.md").read_text(encoding="utf-8").startswith("# Results (synthetic data)")

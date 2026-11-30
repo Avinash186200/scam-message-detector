@@ -70,7 +70,7 @@ def _clean_items(items) -> list[str]:
     return out
 
 
-def _finish(verdict: str, flags: list[str], extra_advice: list[str], source: str, text: str) -> Explanation:
+def finalize(verdict: str, flags: list[str], extra_advice: list[str], source: str, text: str) -> Explanation:
     lang = advice_language(text)
     if verdict == "scam":
         fixed = SAFETY_ADVICE[lang]
@@ -84,7 +84,7 @@ def explain_with_rules(text: str) -> Explanation:
     result = rules.analyse(text)
     verdict = "scam" if result.is_scam() else "legit"
     flags = [rules.flag_description(f) for f in result.flags]
-    return _finish(verdict, flags, [], "rules", text)
+    return finalize(verdict, flags, [], "rules", text)
 
 
 def explain(text: str, client: LLMClient | None = None) -> Explanation:
@@ -98,4 +98,4 @@ def explain(text: str, client: LLMClient | None = None) -> Explanation:
     verdict = str(obj.get("verdict", "")).strip().lower()
     if verdict not in ("scam", "legit"):
         return explain_with_rules(text)
-    return _finish(verdict, _clean_items(obj.get("red_flags")), _clean_items(obj.get("advice")), "llm", text)
+    return finalize(verdict, _clean_items(obj.get("red_flags")), _clean_items(obj.get("advice")), "llm", text)

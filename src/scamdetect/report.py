@@ -13,7 +13,7 @@ from . import __version__
 from .evaluate import evaluate_method
 from .generate import generate, split
 from .llm import LLMClassifier, LLMClient, LLMConfig
-from .models import EmbeddingLinear, HashingEncoder, SentenceTransformerEncoder, TfidfLogReg
+from .models import EmbeddingLinear, HashingEncoder, MemoEncoder, SentenceTransformerEncoder, TfidfLogReg
 from .rules import RuleClassifier
 
 ALL_METHODS = ("rules", "tfidf", "embed", "llm")
@@ -71,9 +71,8 @@ def run(
             else:
                 encoder = SentenceTransformerEncoder(embed_model)
                 label = Path(encoder.model_name).name
-            # One shared encoder: the per-text cache in EmbeddingLinear is per instance,
-            # so wrap the encoder in a memo to avoid re-encoding across folds.
-            memo = _MemoEncoder(encoder)
+            # One memoised encoder shared by every fold, so each text is encoded once.
+            memo = MemoEncoder(encoder)
             res, _ = evaluate_method(name, lambda m=memo: EmbeddingLinear(m), msgs, **kw)
             res["encoder"] = label
         elif name == "llm":
@@ -87,19 +86,6 @@ def run(
             raise ValueError(f"unknown method {name!r}")
         result["methods"][name] = res
     return result
-
-
-class _MemoEncoder:
-    def __init__(self, inner):
-        self.inner = inner
-        self.cache: dict[str, np.ndarray] = {}
-
-    def encode(self, texts):
-        missing = [t for t in dict.fromkeys(texts) if t not in self.cache]
-        if missing:
-            for t, v in zip(missing, self.inner.encode(missing), strict=True):
-                self.cache[t] = v
-        return np.stack([self.cache[t] for t in texts])
 
 
 def _pct(x: float) -> str:

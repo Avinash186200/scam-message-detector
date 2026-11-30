@@ -124,6 +124,21 @@ class HashingEncoder:
         return out
 
 
+class MemoEncoder:
+    """Cache embeddings by text so cross-validation folds do not re-encode the same messages."""
+
+    def __init__(self, inner: Encoder):
+        self.inner = inner
+        self.cache: dict[str, np.ndarray] = {}
+
+    def encode(self, texts):
+        missing = [t for t in dict.fromkeys(texts) if t not in self.cache]
+        if missing:
+            for t, v in zip(missing, self.inner.encode(missing), strict=True):
+                self.cache[t] = v
+        return np.stack([self.cache[t] for t in texts])
+
+
 class EmbeddingLinear:
     """Frozen multilingual sentence embeddings + logistic regression head."""
 
