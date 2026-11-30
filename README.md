@@ -129,15 +129,17 @@ pip install -e ".[dev]"
 pytest -q                                   # 48 tests, under a minute on a laptop CPU, no network
 
 scamdetect generate --out data/messages.jsonl          # 1,808 synthetic messages
-scamdetect evaluate --methods rules,tfidf,llm          # writes results/ (embedding row omitted)
+scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results   # embedding row omitted
 
-pip install -e ".[embed]"                              # adds sentence-transformers (downloads the model once)
-scamdetect evaluate                                    # all four methods, about a minute on CPU
+pip install -e ".[embed]"                              # adds sentence-transformers
+scamdetect evaluate --out /tmp/results                 # all four methods; a few minutes the first time (model download)
 
 scamdetect classify "Your KYC is pending, account will be blocked today. Update: http://kyc-update-now.example/x1"
 scamdetect explain  "आपका आधार मनी लॉन्ड्रिंग केस से जुड़ा है, तुरंत पैसे भेजें"
 scamdetect serve                                       # http://127.0.0.1:8000/docs
 ```
+
+`--out` defaults to `results/`, which holds the committed numbers, so the commands above write to `/tmp/results` instead.
 
 Docker (serves the TF-IDF model; no model download):
 

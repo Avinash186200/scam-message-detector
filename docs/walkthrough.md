@@ -51,11 +51,11 @@ Every classifier has `fit(texts, y)` and `predict_proba(texts) -> list[float]`.
 4. For learned models, also trains and scores on a *random* message-level split of the same size. That is the leakage check.
 
 ```bash
-scamdetect evaluate --methods rules,tfidf,llm             # about 10 s
-scamdetect evaluate --embed-model <hub id or local dir>  # adds the embedding row, about a minute on CPU
+scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results            # about 10 s
+scamdetect evaluate --embed-model <hub id or local dir> --out /tmp/results  # adds the embedding row; a few minutes the first time
 ```
 
-`--cost-fn` and `--cost-fp` change the cost ratio. The outputs are `results/metrics.json` (everything) and `results/RESULTS.md` (tables).
+`--cost-fn` and `--cost-fp` change the cost ratio. The outputs are `metrics.json` (everything) and `RESULTS.md` (tables) in the `--out` folder. The default is `results/`, which holds the committed numbers, so only write there when you mean to regenerate them.
 
 ## 4. Reading the report
 
