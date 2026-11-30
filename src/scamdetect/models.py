@@ -24,6 +24,12 @@ class Classifier(Protocol):
     def predict_proba(self, texts: list[str]) -> list[float]: ...
 
 
+# scikit-learn's default token pattern (\b\w\w+\b) splits Devanagari words at every
+# vowel sign, because the signs are not \w: "नहीं" became "नह". This pattern keeps
+# the Devanagari block (U+0900-U+097F) together, minus the danda punctuation marks.
+WORD_TOKEN = r"(?u)[\wऀ-ॣ०-ॿ]{2,}"
+
+
 class TfidfLogReg:
     """Word 1-2 grams plus character 2-5 grams (within word boundaries).
 
@@ -42,7 +48,8 @@ class TfidfLogReg:
                     FeatureUnion(
                         [
                             ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2,
-                                                     sublinear_tf=True, lowercase=True)),
+                                                     token_pattern=WORD_TOKEN, sublinear_tf=True,
+                                                     lowercase=True)),
                             ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2,
                                                      sublinear_tf=True, lowercase=True)),
                         ]

@@ -36,3 +36,11 @@ def test_tfidf_learns_and_generalises_somewhat():
     assert acc > 0.8
     top = model.top_features(5)
     assert len(top["scam"]) == 5 and len(top["legit"]) == 5
+
+
+def test_word_tokens_keep_devanagari_vowel_signs():
+    import re
+
+    from scamdetect.models import WORD_TOKEN
+
+    assert re.findall(WORD_TOKEN, "नहीं मांगता करें। karo, 12") == ["नहीं", "मांगता", "करें", "karo", "12"]

@@ -425,7 +425,7 @@
     },
     "tfidf": {
       "method": "tfidf",
-      "threshold_tuned_on_train": 0.18,
+      "threshold_tuned_on_train": 0.24,
       "test_at_0.5": {
         "n": 602,
         "accuracy": 0.9402,
@@ -623,18 +623,18 @@
       },
       "test_at_tuned": {
         "n": 602,
-        "accuracy": 0.8787,
-        "macro_f1": 0.878,
+        "accuracy": 0.9236,
+        "macro_f1": 0.9235,
         "scam": {
-          "precision": 0.7978,
+          "precision": 0.8623,
           "recall": 1.0,
-          "f1": 0.8875,
+          "f1": 0.926,
           "support": 288
         },
         "legit": {
           "precision": 1.0,
-          "recall": 0.7675,
-          "f1": 0.8685,
+          "recall": 0.8535,
+          "f1": 0.921,
           "support": 314
         },
         "confusion": {
@@ -644,8 +644,8 @@
           ],
           "matrix": [
             [
-              241,
-              73
+              268,
+              46
             ],
             [
               0,
@@ -654,26 +654,26 @@
           ]
         },
         "fn": 0,
-        "fp": 73,
+        "fp": 46,
         "cost": {
-          "total": 73.0,
-          "per_1000_messages": 121.3
+          "total": 46.0,
+          "per_1000_messages": 76.4
         },
         "by_language": {
           "en": {
             "n": 204,
-            "accuracy": 0.8137,
-            "macro_f1": 0.8106,
+            "accuracy": 0.8431,
+            "macro_f1": 0.8416,
             "scam": {
-              "precision": 0.7164,
+              "precision": 0.75,
               "recall": 1.0,
-              "f1": 0.8348,
+              "f1": 0.8571,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.6481,
-              "f1": 0.7865,
+              "recall": 0.7037,
+              "f1": 0.8261,
               "support": 108
             },
             "confusion": {
@@ -683,8 +683,8 @@
               ],
               "matrix": [
                 [
-                  70,
-                  38
+                  76,
+                  32
                 ],
                 [
                   0,
@@ -693,26 +693,26 @@
               ]
             },
             "fn": 0,
-            "fp": 38,
+            "fp": 32,
             "cost": {
-              "total": 38.0,
-              "per_1000_messages": 186.3
+              "total": 32.0,
+              "per_1000_messages": 156.9
             }
           },
           "hi": {
             "n": 194,
-            "accuracy": 0.8814,
-            "macro_f1": 0.88,
+            "accuracy": 0.9897,
+            "macro_f1": 0.9897,
             "scam": {
-              "precision": 0.8067,
+              "precision": 0.9796,
               "recall": 1.0,
-              "f1": 0.893,
+              "f1": 0.9897,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.7653,
-              "f1": 0.8671,
+              "recall": 0.9796,
+              "f1": 0.9897,
               "support": 98
             },
             "confusion": {
@@ -722,8 +722,8 @@
               ],
               "matrix": [
                 [
-                  75,
-                  23
+                  96,
+                  2
                 ],
                 [
                   0,
@@ -732,10 +732,10 @@
               ]
             },
             "fn": 0,
-            "fp": 23,
+            "fp": 2,
             "cost": {
-              "total": 23.0,
-              "per_1000_messages": 118.6
+              "total": 2.0,
+              "per_1000_messages": 10.3
             }
           },
           "hinglish": {
@@ -791,33 +791,30 @@
         "legit_flag_rate_by_category": {
           "bank_otp": 0.0,
           "bill_reminder": 0.0,
-          "delivery_update": 0.2778,
+          "delivery_update": 0.0278,
           "fraud_advisory": 0.3333,
-          "job_genuine": 0.3333,
+          "job_genuine": 0.0,
           "personal": 1.0,
           "promo": 0.0,
           "txn_alert": 0.0,
-          "upi_credit": 0.3611
+          "upi_credit": 0.1944
         },
         "errors_by_template": {
           "fraud_advisory-en-0": 12,
-          "job_genuine-hi-2": 12,
           "personal-en-1": 12,
           "personal-hinglish-1": 12,
-          "upi_credit-en-0": 12,
-          "delivery_update-hi-1": 8,
-          "delivery_update-en-1": 2,
+          "upi_credit-en-0": 7,
           "personal-hi-0": 2,
-          "upi_credit-hi-1": 1
+          "delivery_update-en-1": 1
         },
         "bootstrap_95": {
           "macro_f1": [
-            0.7844,
-            0.9528
+            0.8416,
+            0.9804
           ],
           "cost_per_1000": [
-            46.5,
-            209.5
+            19.6,
+            156.1
           ],
           "n_templates": 51
         }
@@ -863,25 +860,25 @@
           "word__and",
           "word__और",
           "word__kyc",
-          "word__कर और",
-          "word__कर",
           "word__http",
-          "word__भर",
           "word__update",
           "char__nd",
-          "word__bill"
+          "word__aur",
+          "word__bill",
+          "word__भरें",
+          "word__करें और"
         ],
         "legit": [
           "word__bank",
-          "word__नह",
           "word__xyz",
           "word__10",
           "word__upi",
-          "word__pqr",
-          "word__lmn",
+          "word__नहीं",
           "char__ank",
-          "word__pqr bank",
-          "char__bank"
+          "word__pqr",
+          "char__bank",
+          "char__ban",
+          "char__nk"
         ]
       }
     },
