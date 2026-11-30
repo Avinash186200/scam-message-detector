@@ -232,41 +232,41 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
     ]),
     (LEGIT, "txn_alert", "en", [
         "{amount} debited from your {bank} account {last4} on {date} towards UPI ref {ref}. Not you? "
-        "Call the number on the back of your card.",
+        "Call {bank} customer care on {phone}.",
         "Your {bank} account {last4} is credited with {amount} on {date}. Available balance updated.",
         "EMI of {amount} for your home loan has been debited from account {last4}. Thank you for banking "
         "with {bank}.",
     ]),
     (LEGIT, "txn_alert", "hi", [
         "आपके {bank} खाते {last4} से {date} को UPI संदर्भ {ref} के लिए {amount} डेबिट हुए। आपने नहीं किया? "
-        "कार्ड के पीछे लिखे नंबर पर कॉल करें।",
+        "{bank} कस्टमर केयर को {phone} पर कॉल करें।",
         "आपके {bank} खाते {last4} में {date} को {amount} जमा हुए। उपलब्ध शेष अपडेट हो गया है।",
         "आपके होम लोन की {amount} की EMI खाते {last4} से कट गई है। {bank} के साथ बैंकिंग के लिए धन्यवाद।",
     ]),
     (LEGIT, "txn_alert", "hinglish", [
         "Aapke {bank} account {last4} se {date} ko UPI ref {ref} ke liye {amount} debit hue. Aapne nahi kiya? "
-        "Card ke peeche wale number pe call karein.",
+        "{bank} customer care ko {phone} pe call karein.",
         "Aapke {bank} account {last4} me {date} ko {amount} credit hue. Balance update ho gaya hai.",
         "Home loan ki {amount} EMI account {last4} se debit ho gayi hai. {bank} ke saath banking ke liye "
         "dhanyavaad.",
     ]),
     (LEGIT, "delivery_update", "en", [
         "{courier}: your order {tracking} is out for delivery today, track at {courier_link}. Share OTP {otp} with the delivery "
-        "agent only at the time of delivery.",
+        "agent only at the time of delivery. Agent: {phone}",
         "Your parcel {tracking} has been shipped and will arrive by {date}. Track it at {courier_link}",
         "{courier}: we could not deliver {tracking} today as the address was locked. We will try again "
         "tomorrow. No payment is needed.",
     ]),
     (LEGIT, "delivery_update", "hi", [
         "{courier}: आपका ऑर्डर {tracking} आज डिलीवरी के लिए निकला है, {courier_link} पर ट्रैक करें। OTP {otp} केवल डिलीवरी के समय "
-        "डिलीवरी एजेंट को बताएं।",
+        "डिलीवरी एजेंट को बताएं। एजेंट का नंबर {phone} है।",
         "आपका पार्सल {tracking} भेज दिया गया है और {date} तक पहुंचेगा। {courier_link} पर ट्रैक करें।",
         "{courier}: पता बंद होने के कारण {tracking} आज डिलीवर नहीं हो सका। हम कल फिर कोशिश करेंगे। "
         "कोई भुगतान ज़रूरी नहीं है।",
     ]),
     (LEGIT, "delivery_update", "hinglish", [
         "{courier}: aapka order {tracking} aaj out for delivery hai, {courier_link} pe track karo. OTP {otp} sirf delivery ke time "
-        "delivery agent ko batana.",
+        "delivery agent ko batana. Agent ka number {phone} hai.",
         "Aapka parcel {tracking} ship ho gaya hai aur {date} tak pahunchega. {courier_link} pe track karein.",
         "{courier}: address band hone ki wajah se {tracking} aaj deliver nahi hua. Kal fir try karenge. "
         "Koi payment nahi chahiye.",
@@ -318,19 +318,19 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
         "Received {amount} from {upi} in your {bank} account via UPI. No action is needed to receive money.",
         "Your refund of {amount} for order {tracking} has been processed to your original payment method. "
         "It may take 5-7 days. Details: {bank_link}",
-        "You sent {amount} to {upi}. UPI ref {ref}. If this was not you, call your bank immediately.",
+        "You sent {amount} to {upi}. UPI ref {ref}. If this was not you, call {bank} on {phone} immediately.",
     ]),
     (LEGIT, "upi_credit", "hi", [
         "UPI से {upi} से आपके {bank} खाते में {amount} प्राप्त हुए। पैसे पाने के लिए कुछ करने की ज़रूरत नहीं।",
         "ऑर्डर {tracking} का {amount} का रिफंड आपके मूल भुगतान माध्यम में भेज दिया गया है। इसमें 5-7 दिन लग सकते हैं। विवरण: {bank_link}",
-        "आपने {upi} को {amount} भेजे। UPI संदर्भ {ref}। अगर यह आपने नहीं किया तो तुरंत अपने बैंक को कॉल करें।",
+        "आपने {upi} को {amount} भेजे। UPI संदर्भ {ref}। अगर यह आपने नहीं किया तो तुरंत {bank} को {phone} पर कॉल करें।",
     ]),
     (LEGIT, "upi_credit", "hinglish", [
         "UPI se {upi} se aapke {bank} account me {amount} receive hue. Paise lene ke liye kuch karne ki "
         "zarurat nahi.",
         "Order {tracking} ka {amount} refund aapke original payment method me process ho gaya hai. 5-7 din "
         "lag sakte hain. Details: {bank_link}",
-        "Aapne {upi} ko {amount} bheje. UPI ref {ref}. Agar ye aapne nahi kiya to turant bank ko call karo.",
+        "Aapne {upi} ko {amount} bheje. UPI ref {ref}. Agar ye aapne nahi kiya to turant {bank} ko {phone} pe call karo.",
     ]),
     (LEGIT, "fraud_advisory", "en", [
         "Beware of fraud calls claiming digital arrest. Police never arrest anyone on a video call. "

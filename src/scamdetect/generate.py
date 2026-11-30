@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -102,8 +103,27 @@ def _fill(template: str, rng: random.Random) -> str:
     return template.format(**slots)
 
 
+# Hinglish politeness register. The templates were written with scams mostly in the
+# familiar imperative ("karo") and legitimate senders mostly polite ("karein"); left
+# alone, that writing habit becomes a label proxy. Swapping at random for both labels
+# removes it.
+REGISTER_SWAPS = [
+    ("karein", "karo"), ("bharein", "bharo"), ("bhejein", "bhejo"), ("rahein", "raho"), ("aayein", "aao"),
+]
+
+
+def _swap_register(text: str, rng: random.Random) -> str:
+    to_familiar = rng.random() < 0.5
+    for polite, familiar in REGISTER_SWAPS:
+        a, b = (polite, familiar) if to_familiar else (familiar, polite)
+        text = re.sub(rf"\b{a}\b", b, text)
+    return text
+
+
 def _noise(text: str, lang: str, category: str, rng: random.Random) -> str:
     """Light, label-independent surface variation."""
+    if lang == "hinglish":
+        text = _swap_register(text, rng)
     if category != "personal":
         text = rng.choice(GREETINGS[lang]) + text
     r = rng.random()

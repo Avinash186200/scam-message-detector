@@ -425,7 +425,7 @@
     },
     "tfidf": {
       "method": "tfidf",
-      "threshold_tuned_on_train": 0.2,
+      "threshold_tuned_on_train": 0.18,
       "test_at_0.5": {
         "n": 602,
         "accuracy": 0.9402,
@@ -623,18 +623,18 @@
       },
       "test_at_tuned": {
         "n": 602,
-        "accuracy": 0.8837,
-        "macro_f1": 0.8831,
+        "accuracy": 0.8787,
+        "macro_f1": 0.878,
         "scam": {
-          "precision": 0.8045,
+          "precision": 0.7978,
           "recall": 1.0,
-          "f1": 0.8916,
+          "f1": 0.8875,
           "support": 288
         },
         "legit": {
           "precision": 1.0,
-          "recall": 0.7771,
-          "f1": 0.8746,
+          "recall": 0.7675,
+          "f1": 0.8685,
           "support": 314
         },
         "confusion": {
@@ -644,8 +644,8 @@
           ],
           "matrix": [
             [
-              244,
-              70
+              241,
+              73
             ],
             [
               0,
@@ -654,26 +654,26 @@
           ]
         },
         "fn": 0,
-        "fp": 70,
+        "fp": 73,
         "cost": {
-          "total": 70.0,
-          "per_1000_messages": 116.3
+          "total": 73.0,
+          "per_1000_messages": 121.3
         },
         "by_language": {
           "en": {
             "n": 204,
-            "accuracy": 0.8186,
-            "macro_f1": 0.8158,
+            "accuracy": 0.8137,
+            "macro_f1": 0.8106,
             "scam": {
-              "precision": 0.7218,
+              "precision": 0.7164,
               "recall": 1.0,
-              "f1": 0.8384,
+              "f1": 0.8348,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.6574,
-              "f1": 0.7933,
+              "recall": 0.6481,
+              "f1": 0.7865,
               "support": 108
             },
             "confusion": {
@@ -683,8 +683,8 @@
               ],
               "matrix": [
                 [
-                  71,
-                  37
+                  70,
+                  38
                 ],
                 [
                   0,
@@ -693,26 +693,26 @@
               ]
             },
             "fn": 0,
-            "fp": 37,
+            "fp": 38,
             "cost": {
-              "total": 37.0,
-              "per_1000_messages": 181.4
+              "total": 38.0,
+              "per_1000_messages": 186.3
             }
           },
           "hi": {
             "n": 194,
-            "accuracy": 0.8918,
-            "macro_f1": 0.8907,
+            "accuracy": 0.8814,
+            "macro_f1": 0.88,
             "scam": {
-              "precision": 0.8205,
+              "precision": 0.8067,
               "recall": 1.0,
-              "f1": 0.9014,
+              "f1": 0.893,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.7857,
-              "f1": 0.88,
+              "recall": 0.7653,
+              "f1": 0.8671,
               "support": 98
             },
             "confusion": {
@@ -722,8 +722,8 @@
               ],
               "matrix": [
                 [
-                  77,
-                  21
+                  75,
+                  23
                 ],
                 [
                   0,
@@ -732,10 +732,10 @@
               ]
             },
             "fn": 0,
-            "fp": 21,
+            "fp": 23,
             "cost": {
-              "total": 21.0,
-              "per_1000_messages": 108.2
+              "total": 23.0,
+              "per_1000_messages": 118.6
             }
           },
           "hinglish": {
@@ -791,13 +791,13 @@
         "legit_flag_rate_by_category": {
           "bank_otp": 0.0,
           "bill_reminder": 0.0,
-          "delivery_update": 0.2222,
+          "delivery_update": 0.2778,
           "fraud_advisory": 0.3333,
           "job_genuine": 0.3333,
           "personal": 1.0,
           "promo": 0.0,
           "txn_alert": 0.0,
-          "upi_credit": 0.3333
+          "upi_credit": 0.3611
         },
         "errors_by_template": {
           "fraud_advisory-en-0": 12,
@@ -805,18 +805,19 @@
           "personal-en-1": 12,
           "personal-hinglish-1": 12,
           "upi_credit-en-0": 12,
-          "delivery_update-hi-1": 7,
+          "delivery_update-hi-1": 8,
+          "delivery_update-en-1": 2,
           "personal-hi-0": 2,
-          "delivery_update-en-1": 1
+          "upi_credit-hi-1": 1
         },
         "bootstrap_95": {
           "macro_f1": [
-            0.7888,
-            0.9573
+            0.7844,
+            0.9528
           ],
           "cost_per_1000": [
-            42.5,
-            204.4
+            46.5,
+            209.5
           ],
           "n_templates": 51
         }
@@ -861,14 +862,14 @@
         "scam": [
           "word__and",
           "word__और",
-          "char__xx",
-          "word__karo",
-          "word__कर और",
           "word__kyc",
+          "word__कर और",
+          "word__कर",
           "word__http",
           "word__भर",
-          "word__कर",
-          "word__update"
+          "word__update",
+          "char__nd",
+          "word__bill"
         ],
         "legit": [
           "word__bank",
@@ -876,11 +877,11 @@
           "word__xyz",
           "word__10",
           "word__upi",
-          "word__karein",
-          "word__करन",
-          "char__-0",
+          "word__pqr",
+          "word__lmn",
           "char__ank",
-          "word__bank account"
+          "word__pqr bank",
+          "char__bank"
         ]
       }
     },
@@ -889,18 +890,18 @@
       "threshold_tuned_on_train": 0.08,
       "test_at_0.5": {
         "n": 602,
-        "accuracy": 0.9136,
-        "macro_f1": 0.9136,
+        "accuracy": 0.9103,
+        "macro_f1": 0.9103,
         "scam": {
-          "precision": 0.8758,
+          "precision": 0.8703,
           "recall": 0.9549,
-          "f1": 0.9136,
+          "f1": 0.9106,
           "support": 288
         },
         "legit": {
-          "precision": 0.9549,
-          "recall": 0.8758,
-          "f1": 0.9136,
+          "precision": 0.9545,
+          "recall": 0.8694,
+          "f1": 0.91,
           "support": 314
         },
         "confusion": {
@@ -910,8 +911,8 @@
           ],
           "matrix": [
             [
-              275,
-              39
+              273,
+              41
             ],
             [
               13,
@@ -920,26 +921,26 @@
           ]
         },
         "fn": 13,
-        "fp": 39,
+        "fp": 41,
         "cost": {
-          "total": 689.0,
-          "per_1000_messages": 1144.5
+          "total": 691.0,
+          "per_1000_messages": 1147.8
         },
         "by_language": {
           "en": {
             "n": 204,
-            "accuracy": 0.9706,
-            "macro_f1": 0.9704,
+            "accuracy": 0.9657,
+            "macro_f1": 0.9655,
             "scam": {
-              "precision": 0.9891,
+              "precision": 0.9785,
               "recall": 0.9479,
-              "f1": 0.9681,
+              "f1": 0.963,
               "support": 96
             },
             "legit": {
-              "precision": 0.9554,
-              "recall": 0.9907,
-              "f1": 0.9727,
+              "precision": 0.955,
+              "recall": 0.9815,
+              "f1": 0.968,
               "support": 108
             },
             "confusion": {
@@ -949,8 +950,8 @@
               ],
               "matrix": [
                 [
-                  107,
-                  1
+                  106,
+                  2
                 ],
                 [
                   5,
@@ -959,26 +960,26 @@
               ]
             },
             "fn": 5,
-            "fp": 1,
+            "fp": 2,
             "cost": {
-              "total": 251.0,
-              "per_1000_messages": 1230.4
+              "total": 252.0,
+              "per_1000_messages": 1235.3
             }
           },
           "hi": {
             "n": 194,
-            "accuracy": 0.9021,
-            "macro_f1": 0.902,
+            "accuracy": 0.8918,
+            "macro_f1": 0.8918,
             "scam": {
-              "precision": 0.8738,
-              "recall": 0.9375,
-              "f1": 0.9045,
+              "precision": 0.8713,
+              "recall": 0.9167,
+              "f1": 0.8934,
               "support": 96
             },
             "legit": {
-              "precision": 0.9341,
+              "precision": 0.914,
               "recall": 0.8673,
-              "f1": 0.8995,
+              "f1": 0.8901,
               "support": 98
             },
             "confusion": {
@@ -992,32 +993,32 @@
                   13
                 ],
                 [
-                  6,
-                  90
+                  8,
+                  88
                 ]
               ]
             },
-            "fn": 6,
+            "fn": 8,
             "fp": 13,
             "cost": {
-              "total": 313.0,
-              "per_1000_messages": 1613.4
+              "total": 413.0,
+              "per_1000_messages": 2128.9
             }
           },
           "hinglish": {
             "n": 204,
-            "accuracy": 0.8676,
-            "macro_f1": 0.8672,
+            "accuracy": 0.8725,
+            "macro_f1": 0.872,
             "scam": {
-              "precision": 0.7899,
-              "recall": 0.9792,
-              "f1": 0.8744,
+              "precision": 0.7869,
+              "recall": 1.0,
+              "f1": 0.8807,
               "support": 96
             },
             "legit": {
-              "precision": 0.9765,
-              "recall": 0.7685,
-              "f1": 0.8601,
+              "precision": 1.0,
+              "recall": 0.7593,
+              "f1": 0.8632,
               "support": 108
             },
             "confusion": {
@@ -1027,29 +1028,29 @@
               ],
               "matrix": [
                 [
-                  83,
-                  25
+                  82,
+                  26
                 ],
                 [
-                  2,
-                  94
+                  0,
+                  96
                 ]
               ]
             },
-            "fn": 2,
-            "fp": 25,
+            "fn": 0,
+            "fp": 26,
             "cost": {
-              "total": 125.0,
-              "per_1000_messages": 612.7
+              "total": 26.0,
+              "per_1000_messages": 127.5
             }
           }
         },
         "scam_recall_by_category": {
           "courier_held": 1.0,
           "digital_arrest": 1.0,
-          "electricity": 0.8889,
-          "job_task": 0.8889,
-          "kyc_otp": 0.9167,
+          "electricity": 0.9444,
+          "job_task": 0.8611,
+          "kyc_otp": 0.8889,
           "loan_app": 1.0,
           "lottery": 1.0,
           "upi_collect": 0.9444
@@ -1057,54 +1058,54 @@
         "legit_flag_rate_by_category": {
           "bank_otp": 0.0,
           "bill_reminder": 0.0,
-          "delivery_update": 0.0,
+          "delivery_update": 0.0278,
           "fraud_advisory": 0.3333,
-          "job_genuine": 0.0556,
-          "personal": 0.5,
+          "job_genuine": 0.0833,
+          "personal": 0.5385,
           "promo": 0.0,
           "txn_alert": 0.3056,
-          "upi_credit": 0.0278
+          "upi_credit": 0.0
         },
         "errors_by_template": {
           "fraud_advisory-hinglish-2": 12,
           "personal-hinglish-1": 12,
           "txn_alert-hi-2": 11,
-          "job_task-hi-2": 4,
+          "job_task-hi-2": 5,
+          "kyc_otp-hi-0": 3,
           "electricity-en-1": 2,
-          "electricity-hinglish-1": 2,
           "job_genuine-hi-2": 2,
-          "kyc_otp-hi-0": 2,
+          "personal-en-1": 2,
           "upi_collect-en-1": 2,
-          "kyc_otp-en-0": 1,
-          "personal-en-1": 1,
-          "upi_credit-hinglish-1": 1
+          "delivery_update-hinglish-0": 1,
+          "job_genuine-hinglish-2": 1,
+          "kyc_otp-en-0": 1
         },
         "bootstrap_95": {
           "macro_f1": [
-            0.8437,
-            0.9728
+            0.8374,
+            0.9695
           ],
           "cost_per_1000": [
-            365.3,
-            2073.1
+            295.7,
+            2141.0
           ],
           "n_templates": 51
         }
       },
       "test_at_tuned": {
         "n": 602,
-        "accuracy": 0.6329,
-        "macro_f1": 0.5898,
+        "accuracy": 0.6262,
+        "macro_f1": 0.5804,
         "scam": {
-          "precision": 0.5658,
+          "precision": 0.5614,
           "recall": 1.0,
-          "f1": 0.7227,
+          "f1": 0.7191,
           "support": 288
         },
         "legit": {
           "precision": 1.0,
-          "recall": 0.2962,
-          "f1": 0.457,
+          "recall": 0.2834,
+          "f1": 0.4417,
           "support": 314
         },
         "confusion": {
@@ -1114,8 +1115,8 @@
           ],
           "matrix": [
             [
-              93,
-              221
+              89,
+              225
             ],
             [
               0,
@@ -1124,26 +1125,26 @@
           ]
         },
         "fn": 0,
-        "fp": 221,
+        "fp": 225,
         "cost": {
-          "total": 221.0,
-          "per_1000_messages": 367.1
+          "total": 225.0,
+          "per_1000_messages": 373.8
         },
         "by_language": {
           "en": {
             "n": 204,
-            "accuracy": 0.7549,
-            "macro_f1": 0.7461,
+            "accuracy": 0.7304,
+            "macro_f1": 0.7178,
             "scam": {
-              "precision": 0.6575,
+              "precision": 0.6358,
               "recall": 1.0,
-              "f1": 0.7934,
+              "f1": 0.7773,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.537,
-              "f1": 0.6988,
+              "recall": 0.4907,
+              "f1": 0.6584,
               "support": 108
             },
             "confusion": {
@@ -1153,8 +1154,8 @@
               ],
               "matrix": [
                 [
-                  58,
-                  50
+                  53,
+                  55
                 ],
                 [
                   0,
@@ -1163,26 +1164,26 @@
               ]
             },
             "fn": 0,
-            "fp": 50,
+            "fp": 55,
             "cost": {
-              "total": 50.0,
-              "per_1000_messages": 245.1
+              "total": 55.0,
+              "per_1000_messages": 269.6
             }
           },
           "hi": {
             "n": 194,
-            "accuracy": 0.6289,
-            "macro_f1": 0.5734,
+            "accuracy": 0.6237,
+            "macro_f1": 0.5655,
             "scam": {
-              "precision": 0.5714,
+              "precision": 0.568,
               "recall": 1.0,
-              "f1": 0.7273,
+              "f1": 0.7245,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.2653,
-              "f1": 0.4194,
+              "recall": 0.2551,
+              "f1": 0.4065,
               "support": 98
             },
             "confusion": {
@@ -1192,8 +1193,8 @@
               ],
               "matrix": [
                 [
-                  26,
-                  72
+                  25,
+                  73
                 ],
                 [
                   0,
@@ -1202,26 +1203,26 @@
               ]
             },
             "fn": 0,
-            "fp": 72,
+            "fp": 73,
             "cost": {
-              "total": 72.0,
-              "per_1000_messages": 371.1
+              "total": 73.0,
+              "per_1000_messages": 376.3
             }
           },
           "hinglish": {
             "n": 204,
-            "accuracy": 0.5147,
-            "macro_f1": 0.4068,
+            "accuracy": 0.5245,
+            "macro_f1": 0.4246,
             "scam": {
-              "precision": 0.4923,
+              "precision": 0.4974,
               "recall": 1.0,
-              "f1": 0.6598,
+              "f1": 0.6644,
               "support": 96
             },
             "legit": {
               "precision": 1.0,
-              "recall": 0.0833,
-              "f1": 0.1538,
+              "recall": 0.1019,
+              "f1": 0.1849,
               "support": 108
             },
             "confusion": {
@@ -1231,8 +1232,8 @@
               ],
               "matrix": [
                 [
-                  9,
-                  99
+                  11,
+                  97
                 ],
                 [
                   0,
@@ -1241,10 +1242,10 @@
               ]
             },
             "fn": 0,
-            "fp": 99,
+            "fp": 97,
             "cost": {
-              "total": 99.0,
-              "per_1000_messages": 485.3
+              "total": 97.0,
+              "per_1000_messages": 475.5
             }
           }
         },
@@ -1260,14 +1261,14 @@
         },
         "legit_flag_rate_by_category": {
           "bank_otp": 0.4167,
-          "bill_reminder": 0.8056,
-          "delivery_update": 0.6111,
+          "bill_reminder": 0.8611,
+          "delivery_update": 0.6389,
           "fraud_advisory": 0.3333,
-          "job_genuine": 0.8333,
+          "job_genuine": 0.8611,
           "personal": 1.0,
-          "promo": 0.8333,
-          "txn_alert": 0.8056,
-          "upi_credit": 0.7778
+          "promo": 0.8056,
+          "txn_alert": 0.7778,
+          "upi_credit": 0.8333
         },
         "errors_by_template": {
           "bank_otp-hinglish-1": 12,
@@ -1284,44 +1285,44 @@
           "txn_alert-hi-2": 12,
           "upi_credit-hi-1": 12,
           "upi_credit-hinglish-1": 12,
-          "promo-hinglish-0": 10,
+          "promo-hinglish-0": 9,
+          "delivery_update-hi-1": 8,
           "promo-en-2": 8,
-          "delivery_update-hi-1": 7,
-          "job_genuine-en-1": 6,
-          "bill_reminder-en-1": 5,
-          "txn_alert-hinglish-0": 5,
-          "upi_credit-en-0": 4,
+          "bill_reminder-en-1": 7,
+          "job_genuine-en-1": 7,
+          "upi_credit-en-0": 6,
+          "txn_alert-hinglish-0": 4,
           "bank_otp-hi-0": 3,
           "delivery_update-en-1": 3,
           "personal-hi-0": 2
         },
         "bootstrap_95": {
           "macro_f1": [
-            0.4798,
-            0.7066
+            0.4744,
+            0.6952
           ],
           "cost_per_1000": [
-            250.7,
-            486.7
+            257.7,
+            491.4
           ],
           "n_templates": 51
         }
       },
-      "train_fit_macro_f1": 0.9967,
+      "train_fit_macro_f1": 0.9959,
       "random_split_at_0.5": {
         "n": 602,
-        "accuracy": 0.99,
-        "macro_f1": 0.9899,
+        "accuracy": 0.9934,
+        "macro_f1": 0.9933,
         "scam": {
-          "precision": 0.9927,
+          "precision": 1.0,
           "recall": 0.9856,
-          "f1": 0.9891,
+          "f1": 0.9927,
           "support": 277
         },
         "legit": {
           "precision": 0.9878,
-          "recall": 0.9938,
-          "f1": 0.9908,
+          "recall": 1.0,
+          "f1": 0.9939,
           "support": 325
         },
         "confusion": {
@@ -1331,8 +1332,8 @@
           ],
           "matrix": [
             [
-              323,
-              2
+              325,
+              0
             ],
             [
               4,
@@ -1341,7 +1342,7 @@
           ]
         },
         "fn": 4,
-        "fp": 2
+        "fp": 0
       },
       "encoder": "paraphrase-multilingual-MiniLM-L12-v2"
     },
