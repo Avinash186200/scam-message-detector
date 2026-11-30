@@ -108,18 +108,28 @@ def render_markdown(res: dict) -> str:
         "",
         "## Held-out templates, threshold tuned on train (out-of-fold, grouped by template)",
         "",
-        "| method | threshold | scam P | scam R | scam F1 | legit F1 | macro F1 | FN | FP | cost / 1000 msgs |",
+        "| method | threshold | scam P | scam R | scam F1 | legit F1 | macro F1 (95% CI) | FN | FP "
+        "| cost / 1000 msgs (95% CI) |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, m in res["methods"].items():
         t = m["test_at_tuned"]
+        b = t["bootstrap_95"]
         label = LABELS[name] + (" [mock]" if name == "llm" and "mock" in m.get("backend", "") else "")
         lines.append(
             f"| {label} | {m['threshold_tuned_on_train']:.2f} | {_pct(t['scam']['precision'])} | "
             f"{_pct(t['scam']['recall'])} | {_pct(t['scam']['f1'])} | {_pct(t['legit']['f1'])} | "
-            f"{_pct(t['macro_f1'])} | {t['fn']} | {t['fp']} | {t['cost']['per_1000_messages']:g} |"
+            f"{_pct(t['macro_f1'])} ({_pct(b['macro_f1'][0])}-{_pct(b['macro_f1'][1])}) | {t['fn']} | {t['fp']} | "
+            f"{t['cost']['per_1000_messages']:g} ({b['cost_per_1000'][0]:g}-{b['cost_per_1000'][1]:g}) |"
         )
+    n_scam = round(d["test_scam_share"] * d["n_test"])
+    n_legit = d["n_test"] - n_scam
+    flag_all = 1000 * n_legit * c["false_positive"] / d["n_test"]
+    flag_none = 1000 * n_scam * c["false_negative"] / d["n_test"]
     lines += [
+        "",
+        f"Reference costs per 1000 messages: flag everything = {flag_all:.1f}, flag nothing = {flag_none:.1f}. "
+        "Intervals come from resampling whole test templates (1000 bootstrap draws).",
         "",
         "## Same models at the plain 0.5 threshold",
         "",

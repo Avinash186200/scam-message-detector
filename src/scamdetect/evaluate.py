@@ -115,7 +115,37 @@ def full_report(msgs: list[Message], p: Sequence[float], threshold: float, cost_
         if yp != m.y:
             misses[m.template_id] += 1
     rep["errors_by_template"] = dict(sorted(misses.items(), key=lambda kv: (-kv[1], kv[0])))
+    rep["bootstrap_95"] = template_bootstrap(msgs, pred, cost_fn, cost_fp)
     return rep
+
+
+def template_bootstrap(
+    msgs: list[Message], pred: Sequence[int], cost_fn: float, cost_fp: float, reps: int = 1000, seed: int = 0
+) -> dict:
+    """95% intervals from resampling whole test templates with replacement.
+
+    Messages from one template share their wording, so errors arrive in blocks;
+    resampling messages one by one would make the intervals far too narrow.
+    """
+    by_t: dict[str, list[int]] = defaultdict(list)
+    for i, m in enumerate(msgs):
+        by_t[m.template_id].append(i)
+    groups = list(by_t.values())
+    y = np.array([m.y for m in msgs])
+    yp = np.asarray(pred)
+    rng = np.random.default_rng(seed)
+    f1s, costs = [], []
+    for _ in range(reps):
+        idx = np.concatenate([groups[k] for k in rng.integers(0, len(groups), len(groups))])
+        r = binary_report(y[idx], yp[idx])
+        f1s.append(r["macro_f1"])
+        costs.append(cost(r["fn"], r["fp"], r["n"], cost_fn, cost_fp)["per_1000_messages"])
+    q = [2.5, 97.5]
+    return {
+        "macro_f1": [round(float(v), 4) for v in np.percentile(f1s, q)],
+        "cost_per_1000": [round(float(v), 1) for v in np.percentile(costs, q)],
+        "n_templates": len(groups),
+    }
 
 
 def random_split(msgs: list[Message], test_frac: float, seed: int = 0) -> tuple[list[Message], list[Message]]:
