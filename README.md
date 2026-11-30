@@ -101,7 +101,7 @@ Explanation output from the CLI:
 
 ```text
 $ scamdetect explain "Aapka bijli connection aaj raat 9 baje kaat diya jayega. Turant officer ko 98XXX-XX123 pe call karo."
-Verdict: SCAM (p_scam=0.91, method=tfidf)
+Verdict: SCAM (p_scam=0.84, method=tfidf)
 Why:
   - Creates urgency (today, tonight, within hours, final warning)
   - Threatens to cut a service such as electricity
