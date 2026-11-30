@@ -90,7 +90,7 @@ For reference, flagging every message costs 521.6 per 1000 and flagging none cos
 
 What we read from this:
 
-- **TF-IDF with character n-grams is the best choice on this data.** At its cost-tuned threshold it missed no held-out scam and flagged 46 of 314 legitimate messages. That is about a seventh of the cost of flagging everything. The interval is wide (19.6 to 156.1 per 1000) because the test set holds only 51 templates.
+- **TF-IDF with character n-grams has the lowest cost on point estimates, but its intervals overlap with the rules baseline.** At its cost-tuned threshold it missed no held-out scam and flagged 46 of 314 legitimate messages, about a seventh of the cost of flagging everything. Its intervals are wide (macro F1 84.2-98.0, cost 19.6-156.1 per 1000) because the test set holds only 51 templates. They overlap the rules' intervals (73.1-92.3 and 79.7-3178), so this data cannot separate the two with confidence.
 - **A random split would have reported 100%.** When variants of one template land on both sides, both learned models score 99-100. On held-out templates they drop to 91-94. The held-out number is the honest one, and it is still optimistic (see Limitations).
 - **The embedding model ranks messages well but transfers its threshold badly.** At 0.5 it reaches 91.0 macro F1, close to TF-IDF. The cost-tuned threshold picked on train (0.08) is far too low on the test set and flags 225 legitimate messages. With a 50:1 cost, a single hard scam template in the training folds drags the threshold down, and the embedding scores for unseen legitimate wording seem to sit higher than the training folds suggested. That makes "tune the threshold per model, and per language" the first item on the roadmap.
 - **The rules look strong at 0.5 (95.7 macro F1), but that result is flattered.** The same person wrote the patterns and the templates. They also miss a whole held-out scam template (the "approve my collect request" UPI script) and flag fraud-awareness messages, because those messages talk about arrests and OTPs.
@@ -116,8 +116,8 @@ What to do:
 
 - **Template-held-out evaluation.** Generated text repeats its templates, so a random split mostly tests memorisation. Holding out whole templates is the closest synthetic stand-in for "new wording from a new scam script".
 - **Asymmetric cost and threshold choice.** F1 treats a missed scam and a false alarm as equally bad, and they are not. We report cost per 1000 messages under an explicit 50:1 assumption, and we choose the threshold by cost on train data only.
-- **Character n-grams for code-mixed text.** Hinglish has no standard spelling ("bhejo", "bhej do", "bhejiye"), so sub-word pieces generalise where whole words do not. We also found that scikit-learn's default word tokenizer cuts Hindi words apart at every vowel sign ("नहीं" becomes "नह"). Fixing that raised held-out macro F1 from 0.878 to 0.923 (see CHANGELOG).
-- **Label proxies in synthetic data.** An early version leaked the label through how the templates were written: only scams had phone numbers, and Hinglish scams used "karo" where genuine senders used "karein". The TF-IDF top features showed both. We fixed the generator. Some style leakage is still there: "and"/"और" remain top scam features because scam templates chain instructions.
+- **Character n-grams for code-mixed text.** Hinglish has no standard spelling ("bhejo", "bhej do", "bhejiye"), so sub-word pieces generalise where whole words do not. We also found that scikit-learn's default word tokenizer cuts Hindi words apart at every vowel sign ("नहीं" becomes "नह"). Fixing that raised held-out TF-IDF macro F1 from 0.878 (commit `77d96b1`) to 0.923 (commit `115b093`); see the CHANGELOG.
+- **Label proxies in synthetic data.** An early version leaked the label through how the templates were written: only scams had phone numbers, and Hinglish scams used "karo" where genuine senders used "karein". The TF-IDF top features showed both. We fixed the generator in commit `77d96b1`. Some style leakage is still there: "and"/"और" remain top scam features because scam templates chain instructions.
 - **Vendor-neutral LLM access with an offline mock.** The adapter needs only `httpx` and a base URL. The mock is an `httpx.MockTransport`, so tests exercise the real request and parsing code with no network and no key.
 - **Fixed safety advice.** The helpline number and the reporting site are added by code after any model output. A model, or a prompt injection inside the message, cannot change them.
 
@@ -126,7 +126,7 @@ What to do:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 48 tests, under a minute on a laptop CPU, no network
+pytest -q                                   # 49 tests, under a minute on a laptop CPU, no network
 
 scamdetect generate --out data/messages.jsonl          # 1,808 synthetic messages
 scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results   # embedding row omitted
@@ -170,7 +170,7 @@ src/scamdetect/
   report.py      runs every method, writes results/
   detector.py    trained model + threshold + explainer, shared by CLI and API
   api.py, cli.py
-tests/           48 tests; no network, no model download
+tests/           49 tests; no network, no model download
 results/         metrics.json and RESULTS.md from the last full run
 docs/walkthrough.md
 ```
