@@ -126,7 +126,7 @@ What to do:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 48 tests, about 15 s, no network
+pytest -q                                   # 48 tests, under a minute on a laptop CPU, no network
 
 scamdetect generate --out data/messages.jsonl          # 1,808 synthetic messages
 scamdetect evaluate --methods rules,tfidf,llm          # writes results/ (embedding row omitted)
