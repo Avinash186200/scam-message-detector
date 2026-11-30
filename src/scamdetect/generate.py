@@ -66,19 +66,32 @@ def _phone(rng: random.Random) -> str:
 
 def _scam_link(rng: random.Random) -> str:
     code = "".join(rng.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(5))
-    return f"http://{rng.choice(SCAM_DOMAINS)}{rng.choice(TLDS)}/{code}"
+    scheme = rng.choice(["http", "https"])
+    return f"{scheme}://{rng.choice(SCAM_DOMAINS)}{rng.choice(TLDS)}/{code}"
+
+
+def _official_link(name: str, rng: random.Random) -> str:
+    slug = "".join(ch for ch in name.lower() if ch.isalnum())
+    return f"https://{slug}.example/{rng.choice(['app', 'track', 'pay', 'help', 'offers'])}"
 
 
 def _fill(template: str, rng: random.Random) -> str:
     bank = rng.choice(BANKS)
+    courier = rng.choice(COURIERS)
+    power_co = rng.choice(POWER_COS)
+    company = rng.choice(COMPANIES)
     slots = {
         "amount": _amount(rng),
         "phone": _phone(rng),
         "link": _scam_link(rng),
         "bank": bank,
-        "courier": rng.choice(COURIERS),
-        "power_co": rng.choice(POWER_COS),
-        "company": rng.choice(COMPANIES),
+        "courier": courier,
+        "power_co": power_co,
+        "company": company,
+        "bank_link": _official_link(bank, rng),
+        "courier_link": _official_link(courier, rng),
+        "power_link": _official_link(power_co, rng),
+        "company_link": _official_link(company, rng),
         "otp": f"{rng.randrange(1000000):06d}",
         "last4": f"XX{rng.randrange(10000):04d}",
         "date": f"{rng.randrange(1, 29):02d}-{rng.randrange(1, 13):02d}",

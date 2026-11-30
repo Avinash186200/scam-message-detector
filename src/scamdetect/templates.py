@@ -4,8 +4,8 @@ Every message in this project is synthetic. Templates are written by hand to
 mimic common scam patterns seen in India and the legitimate messages they
 imitate. Brands, phone numbers and links are placeholders filled in by
 ``generate.py``: banks and couriers get generic names ("PQR Bank"), phone
-numbers are masked ("98XXX-XX417"), and links use the reserved ``.example``
-domain, so nothing here points at a real organisation or number.
+numbers are masked ("98XXX-XX417"), and links (scam and official alike) use
+the reserved ``.example`` domain, so nothing here points at a real organisation or number.
 
 Each (label, category, language) cell has three templates. ``generate.py``
 puts one template from every cell in the test split and the other two in the
@@ -251,42 +251,42 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
         "dhanyavaad.",
     ]),
     (LEGIT, "delivery_update", "en", [
-        "{courier}: your order {tracking} is out for delivery today. Share OTP {otp} with the delivery "
+        "{courier}: your order {tracking} is out for delivery today, track at {courier_link}. Share OTP {otp} with the delivery "
         "agent only at the time of delivery.",
-        "Your parcel {tracking} has been shipped and will arrive by {date}. Track it in the {courier} app.",
+        "Your parcel {tracking} has been shipped and will arrive by {date}. Track it at {courier_link}",
         "{courier}: we could not deliver {tracking} today as the address was locked. We will try again "
         "tomorrow. No payment is needed.",
     ]),
     (LEGIT, "delivery_update", "hi", [
-        "{courier}: आपका ऑर्डर {tracking} आज डिलीवरी के लिए निकला है। OTP {otp} केवल डिलीवरी के समय "
+        "{courier}: आपका ऑर्डर {tracking} आज डिलीवरी के लिए निकला है, {courier_link} पर ट्रैक करें। OTP {otp} केवल डिलीवरी के समय "
         "डिलीवरी एजेंट को बताएं।",
-        "आपका पार्सल {tracking} भेज दिया गया है और {date} तक पहुंचेगा। {courier} ऐप में ट्रैक करें।",
+        "आपका पार्सल {tracking} भेज दिया गया है और {date} तक पहुंचेगा। {courier_link} पर ट्रैक करें।",
         "{courier}: पता बंद होने के कारण {tracking} आज डिलीवर नहीं हो सका। हम कल फिर कोशिश करेंगे। "
         "कोई भुगतान ज़रूरी नहीं है।",
     ]),
     (LEGIT, "delivery_update", "hinglish", [
-        "{courier}: aapka order {tracking} aaj out for delivery hai. OTP {otp} sirf delivery ke time "
+        "{courier}: aapka order {tracking} aaj out for delivery hai, {courier_link} pe track karo. OTP {otp} sirf delivery ke time "
         "delivery agent ko batana.",
-        "Aapka parcel {tracking} ship ho gaya hai aur {date} tak pahunchega. {courier} app me track karein.",
+        "Aapka parcel {tracking} ship ho gaya hai aur {date} tak pahunchega. {courier_link} pe track karein.",
         "{courier}: address band hone ki wajah se {tracking} aaj deliver nahi hua. Kal fir try karenge. "
         "Koi payment nahi chahiye.",
     ]),
     (LEGIT, "bill_reminder", "en", [
         "{power_co}: your electricity bill of {amount} for consumer no. {ref} is due on {date}. Pay "
-        "through the official app or the office counter.",
+        "at {power_link} or the office counter.",
         "Payment of {amount} received for your electricity account {ref}. Thank you. - {power_co}",
         "Planned maintenance: power supply in your area will be off from 10 am to 2 pm on {date}. "
         "Regret the inconvenience. - {power_co}",
     ]),
     (LEGIT, "bill_reminder", "hi", [
-        "{power_co}: उपभोक्ता संख्या {ref} का {amount} का बिजली बिल {date} तक देय है। आधिकारिक ऐप या "
+        "{power_co}: उपभोक्ता संख्या {ref} का {amount} का बिजली बिल {date} तक देय है। {power_link} या "
         "कार्यालय काउंटर पर भुगतान करें।",
         "आपके बिजली खाते {ref} के लिए {amount} का भुगतान मिल गया है। धन्यवाद। - {power_co}",
         "नियोजित रखरखाव: {date} को सुबह 10 से दोपहर 2 बजे तक आपके क्षेत्र में बिजली बंद रहेगी। "
         "असुविधा के लिए खेद है। - {power_co}",
     ]),
     (LEGIT, "bill_reminder", "hinglish", [
-        "{power_co}: consumer no. {ref} ka {amount} ka bijli bill {date} tak due hai. Official app ya "
+        "{power_co}: consumer no. {ref} ka {amount} ka bijli bill {date} tak due hai. {power_link} ya "
         "office counter pe payment karein.",
         "Aapke electricity account {ref} ke liye {amount} ka payment mil gaya hai. Dhanyavaad. - {power_co}",
         "Planned maintenance: {date} ko subah 10 se dopahar 2 baje tak aapke area me bijli band rahegi. "
@@ -295,7 +295,7 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
     (LEGIT, "job_genuine", "en", [
         "Hi, thanks for applying for the data analyst role at {company}. Your interview is on {date} at "
         "11 am at our office. Please bring your ID proof.",
-        "{company} HR: your offer letter has been sent to your registered email. Please read it and reply "
+        "{company} HR: your offer letter has been sent to your registered email and is on {company_link}. Please read it and reply "
         "with your joining date.",
         "Reminder: your online assessment for the support engineer role at {company} closes on {date}. "
         "There is no fee for the assessment.",
@@ -303,13 +303,13 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
     (LEGIT, "job_genuine", "hi", [
         "नमस्ते, {company} में डेटा एनालिस्ट पद के लिए आवेदन करने का धन्यवाद। आपका इंटरव्यू {date} को सुबह "
         "11 बजे हमारे ऑफिस में है। पहचान पत्र साथ लाएं।",
-        "{company} HR: आपका ऑफर लेटर आपके रजिस्टर्ड ईमेल पर भेज दिया गया है। कृपया पढ़कर जॉइनिंग की तारीख बताएं।",
+        "{company} HR: आपका ऑफर लेटर आपके रजिस्टर्ड ईमेल और {company_link} पर भेज दिया गया है। कृपया पढ़कर जॉइनिंग की तारीख बताएं।",
         "याद दिलाना: {company} में सपोर्ट इंजीनियर पद का ऑनलाइन टेस्ट {date} को बंद होगा। टेस्ट की कोई फीस नहीं है।",
     ]),
     (LEGIT, "job_genuine", "hinglish", [
         "Hi, {company} me data analyst role ke liye apply karne ka thanks. Aapka interview {date} ko subah "
         "11 baje office me hai. ID proof saath laana.",
-        "{company} HR: aapka offer letter registered email pe bhej diya hai. Please padh ke joining date "
+        "{company} HR: aapka offer letter registered email aur {company_link} pe bhej diya hai. Please padh ke joining date "
         "reply karo.",
         "Reminder: {company} me support engineer role ka online assessment {date} ko close hoga. "
         "Assessment ki koi fee nahi hai.",
@@ -317,19 +317,19 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
     (LEGIT, "upi_credit", "en", [
         "Received {amount} from {upi} in your {bank} account via UPI. No action is needed to receive money.",
         "Your refund of {amount} for order {tracking} has been processed to your original payment method. "
-        "It may take 5-7 days.",
+        "It may take 5-7 days. Details: {bank_link}",
         "You sent {amount} to {upi}. UPI ref {ref}. If this was not you, call your bank immediately.",
     ]),
     (LEGIT, "upi_credit", "hi", [
         "UPI से {upi} से आपके {bank} खाते में {amount} प्राप्त हुए। पैसे पाने के लिए कुछ करने की ज़रूरत नहीं।",
-        "ऑर्डर {tracking} का {amount} का रिफंड आपके मूल भुगतान माध्यम में भेज दिया गया है। इसमें 5-7 दिन लग सकते हैं।",
+        "ऑर्डर {tracking} का {amount} का रिफंड आपके मूल भुगतान माध्यम में भेज दिया गया है। इसमें 5-7 दिन लग सकते हैं। विवरण: {bank_link}",
         "आपने {upi} को {amount} भेजे। UPI संदर्भ {ref}। अगर यह आपने नहीं किया तो तुरंत अपने बैंक को कॉल करें।",
     ]),
     (LEGIT, "upi_credit", "hinglish", [
         "UPI se {upi} se aapke {bank} account me {amount} receive hue. Paise lene ke liye kuch karne ki "
         "zarurat nahi.",
         "Order {tracking} ka {amount} refund aapke original payment method me process ho gaya hai. 5-7 din "
-        "lag sakte hain.",
+        "lag sakte hain. Details: {bank_link}",
         "Aapne {upi} ko {amount} bheje. UPI ref {ref}. Agar ye aapne nahi kiya to turant bank ko call karo.",
     ]),
     (LEGIT, "fraud_advisory", "en", [
@@ -370,20 +370,20 @@ TEMPLATES: list[tuple[str, str, str, list[str]]] = [
         "Meeting {date} ko shaam 4 baje shift ho gayi. Jo documents discuss kiye the wo le aana.",
     ]),
     (LEGIT, "promo", "en", [
-        "Big sale this weekend at {company}! Flat 20% off on electronics. Visit the store or our app. "
+        "Big sale this weekend at {company}! Flat 20% off on electronics. Shop at {company_link} "
         "T&C apply. Reply STOP to opt out.",
         "Congratulations! You have earned 250 reward points on your {bank} credit card. Redeem them in "
         "the app before {date}.",
         "Recharge now and get 2 GB extra data free for 28 days. Offer valid till {date}. T&C apply.",
     ]),
     (LEGIT, "promo", "hi", [
-        "इस वीकेंड {company} में बड़ी सेल! इलेक्ट्रॉनिक्स पर 20% की छूट। स्टोर या ऐप पर आएं। "
+        "इस वीकेंड {company} में बड़ी सेल! इलेक्ट्रॉनिक्स पर 20% की छूट। {company_link} पर खरीदें। "
         "शर्तें लागू। बंद करने के लिए STOP भेजें।",
         "बधाई हो! आपके {bank} क्रेडिट कार्ड पर 250 रिवॉर्ड पॉइंट मिले हैं। {date} से पहले ऐप में भुनाएं।",
         "अभी रिचार्ज करें और 28 दिन तक 2 GB अतिरिक्त डेटा मुफ्त पाएं। ऑफर {date} तक मान्य। शर्तें लागू।",
     ]),
     (LEGIT, "promo", "hinglish", [
-        "Is weekend {company} me big sale! Electronics pe flat 20% off. Store ya app pe aayein. "
+        "Is weekend {company} me big sale! Electronics pe flat 20% off. {company_link} pe shop karein. "
         "T&C apply. Band karne ke liye STOP bhejein.",
         "Congratulations! Aapke {bank} credit card pe 250 reward points mile hain. {date} se pehle app me "
         "redeem karein.",
