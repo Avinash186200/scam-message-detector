@@ -1,0 +1,45 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Belt and braces: nothing in the suite should reach the network.
+      HF_HUB_OFFLINE: "1"
+      SCAMDETECT_LLM_BASE_URL: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install (core + dev; no embedding extra)
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests
+      - name: Tests (includes rerunning the deterministic results against results/metrics.json)
+        run: pytest -q
+      - name: CLI smoke
+        run: |
+          scamdetect generate --out /tmp/messages.jsonl
+          scamdetect explain "Your PQR Bank KYC is pending, account blocked today. Share the OTP to reactivate."
+          scamdetect evaluate --methods rules,tfidf,embed,llm --fake-embeddings --variants 3 --out /tmp/results
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
