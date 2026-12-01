@@ -13,6 +13,11 @@ Protocol
 - Leakage check: the same models are also trained and scored on a random,
   message-level split. Variants of one template then sit on both sides, so
   that score shows how much a template-memorising evaluation would flatter us.
+- Per-language thresholds (optional): the same out-of-fold train scores are
+  split by language and a threshold is tuned for each language with the same
+  cost rule. The language comes from ``lang.detect_language``, never from the
+  label, so the test set is routed exactly as a live message would be. The
+  result is compared with the global threshold on the same template resamples.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import numpy as np
 from sklearn.model_selection import GroupKFold
 
 from .generate import Message, split
+from .lang import detect_language
 from .templates import LANGUAGES
 
 CLASSES = ("scam", "legit")
@@ -80,6 +86,26 @@ def best_threshold(y: Sequence[int], p: Sequence[float], cost_fn: float, cost_fp
     return best
 
 
+def best_thresholds_by_language(
+    y: Sequence[int], p: Sequence[float], langs: Sequence[str], cost_fn: float, cost_fp: float, fallback: float
+) -> dict[str, float]:
+    """One cost-minimising threshold per language; a language with no rows gets ``fallback``."""
+    y, p, langs = np.asarray(y), np.asarray(p), np.asarray(langs)
+    out = {}
+    for lang in LANGUAGES:
+        mask = langs == lang
+        out[lang] = best_threshold(y[mask], p[mask], cost_fn, cost_fp) if mask.any() else fallback
+    return out
+
+
+def grouped_folds(msgs: list[Message], n_splits: int = 5) -> list[np.ndarray]:
+    """Validation indices of the GroupKFold that ``out_of_fold`` uses (same arguments, same folds)."""
+    texts = [m.text for m in msgs]
+    y = np.array([m.y for m in msgs])
+    groups = [m.template_id for m in msgs]
+    return [va for _, va in GroupKFold(n_splits=n_splits).split(texts, y, groups)]
+
+
 def out_of_fold(make_model: Callable, msgs: list[Message], n_splits: int = 5) -> list[float]:
     texts = [m.text for m in msgs]
     y = np.array([m.y for m in msgs])
@@ -91,9 +117,15 @@ def out_of_fold(make_model: Callable, msgs: list[Message], n_splits: int = 5) ->
     return oof.tolist()
 
 
-def full_report(msgs: list[Message], p: Sequence[float], threshold: float, cost_fn: float, cost_fp: float) -> dict:
+def full_report(
+    msgs: list[Message], p: Sequence[float], threshold: float | Sequence[float], cost_fn: float, cost_fp: float
+) -> dict:
+    """Metrics at one threshold, or at one threshold per message (for per-language thresholds)."""
     y = [m.y for m in msgs]
-    pred = [int(pi >= threshold) for pi in p]
+    if isinstance(threshold, int | float):
+        pred = [int(pi >= threshold) for pi in p]
+    else:
+        pred = [int(pi >= ti) for pi, ti in zip(p, threshold, strict=True)]
     rep = binary_report(y, pred)
     rep["cost"] = cost(rep["fn"], rep["fp"], rep["n"], cost_fn, cost_fp)
     rep["by_language"] = {}
@@ -127,16 +159,10 @@ def template_bootstrap(
     Messages from one template share their wording, so errors arrive in blocks;
     resampling messages one by one would make the intervals far too narrow.
     """
-    by_t: dict[str, list[int]] = defaultdict(list)
-    for i, m in enumerate(msgs):
-        by_t[m.template_id].append(i)
-    groups = list(by_t.values())
     y = np.array([m.y for m in msgs])
     yp = np.asarray(pred)
-    rng = np.random.default_rng(seed)
     f1s, costs = [], []
-    for _ in range(reps):
-        idx = np.concatenate([groups[k] for k in rng.integers(0, len(groups), len(groups))])
+    for idx in _template_resamples(msgs, reps, seed):
         r = binary_report(y[idx], yp[idx])
         f1s.append(r["macro_f1"])
         costs.append(cost(r["fn"], r["fp"], r["n"], cost_fn, cost_fp)["per_1000_messages"])
@@ -144,7 +170,50 @@ def template_bootstrap(
     return {
         "macro_f1": [round(float(v), 4) for v in np.percentile(f1s, q)],
         "cost_per_1000": [round(float(v), 1) for v in np.percentile(costs, q)],
-        "n_templates": len(groups),
+        "n_templates": len({m.template_id for m in msgs}),
+    }
+
+
+def _template_resamples(msgs: list[Message], reps: int, seed: int):
+    """Yield message indices for ``reps`` draws of whole templates with replacement."""
+    by_t: dict[str, list[int]] = defaultdict(list)
+    for i, m in enumerate(msgs):
+        by_t[m.template_id].append(i)
+    groups = list(by_t.values())
+    rng = np.random.default_rng(seed)
+    for _ in range(reps):
+        yield np.concatenate([groups[k] for k in rng.integers(0, len(groups), len(groups))])
+
+
+def paired_template_bootstrap(
+    msgs: list[Message],
+    pred_a: Sequence[int],
+    pred_b: Sequence[int],
+    cost_fn: float,
+    cost_fp: float,
+    reps: int = 1000,
+    seed: int = 0,
+) -> dict:
+    """95% intervals for (b - a) on the same template resamples, so two decision rules are compared draw by draw.
+
+    With the same ``seed`` the draws are the ones ``template_bootstrap`` uses.
+    """
+    y = np.array([m.y for m in msgs])
+    a, b = np.asarray(pred_a), np.asarray(pred_b)
+    d_f1, d_cost = [], []
+    for idx in _template_resamples(msgs, reps, seed):
+        ra, rb = binary_report(y[idx], a[idx]), binary_report(y[idx], b[idx])
+        ca = cost(ra["fn"], ra["fp"], ra["n"], cost_fn, cost_fp)["per_1000_messages"]
+        cb = cost(rb["fn"], rb["fp"], rb["n"], cost_fn, cost_fp)["per_1000_messages"]
+        d_f1.append(rb["macro_f1"] - ra["macro_f1"])
+        d_cost.append(cb - ca)
+    q = [2.5, 97.5]
+    d_cost_arr = np.asarray(d_cost)
+    return {
+        "macro_f1_change": [round(float(v), 4) for v in np.percentile(d_f1, q)],
+        "cost_per_1000_change": [round(float(v), 1) for v in np.percentile(d_cost, q)],
+        "share_b_cheaper": round(float((d_cost_arr < 0).mean()), 3),
+        "share_b_dearer": round(float((d_cost_arr > 0).mean()), 3),
     }
 
 
@@ -165,6 +234,7 @@ def evaluate_method(
     cost_fp: float = 1.0,
     learned: bool = True,
     leakage_check: bool = True,
+    per_language: bool = False,
 ) -> tuple[dict, object]:
     train, test = split(msgs, "train"), split(msgs, "test")
     y_train = [m.y for m in train]
@@ -190,4 +260,55 @@ def evaluate_method(
         m2 = make_model().fit([m.text for m in r_train], [m.y for m in r_train])
         p2 = m2.predict_proba([m.text for m in r_test])
         out["random_split_at_0.5"] = binary_report([m.y for m in r_test], [int(p >= 0.5) for p in p2])
+    if per_language:
+        out["per_language_threshold"] = per_language_result(
+            train, test, p_train_oof, p_test, tuned, cost_fn, cost_fp, folds=grouped_folds(train) if learned else None
+        )
     return out, model
+
+
+def per_language_result(
+    train: list[Message],
+    test: list[Message],
+    p_train_oof: Sequence[float],
+    p_test: Sequence[float],
+    global_threshold: float,
+    cost_fn: float,
+    cost_fp: float,
+    folds: list[np.ndarray] | None = None,
+) -> dict:
+    """Tune one threshold per detected language on the train scores; score test with them.
+
+    ``folds`` (validation indices into ``train``) adds the threshold each fold
+    alone would pick, globally and per language: a rough measure of how stable
+    the choice is.
+    """
+    y_train = np.array([m.y for m in train])
+    p_oof = np.asarray(p_train_oof)
+    lang_train = np.array([detect_language(m.text) for m in train])
+    lang_test = [detect_language(m.text) for m in test]
+    by_lang = best_thresholds_by_language(y_train, p_oof, lang_train, cost_fn, cost_fp, global_threshold)
+
+    thr_test = [by_lang[lang] for lang in lang_test]
+    pred_global = [int(p >= global_threshold) for p in p_test]
+    pred_lang = [int(p >= t) for p, t in zip(p_test, thr_test, strict=True)]
+    out = {
+        "thresholds_tuned_on_train": by_lang,
+        "language_detection_accuracy": {
+            "train": round(float(np.mean([a == m.lang for a, m in zip(lang_train, train, strict=True)])), 4),
+            "test": round(float(np.mean([a == m.lang for a, m in zip(lang_test, test, strict=True)])), 4),
+        },
+        "test": full_report(test, p_test, thr_test, cost_fn, cost_fp),
+        "vs_global_paired_bootstrap_95": paired_template_bootstrap(test, pred_global, pred_lang, cost_fn, cost_fp),
+    }
+    if folds is not None:
+        fold_thr: dict[str, list[float]] = {"global": []} | {lang: [] for lang in LANGUAGES}
+        for va in folds:
+            fold_thr["global"].append(best_threshold(y_train[va], p_oof[va], cost_fn, cost_fp))
+            per_fold = best_thresholds_by_language(
+                y_train[va], p_oof[va], lang_train[va], cost_fn, cost_fp, global_threshold
+            )
+            for lang, t in per_fold.items():
+                fold_thr[lang].append(t)
+        out["fold_thresholds"] = fold_thr
+    return out

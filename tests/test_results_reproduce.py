@@ -41,6 +41,17 @@ def test_method_results_match(fresh, method):
             assert new[split_key][f] == old[split_key][f], (method, split_key, f)
 
 
+def test_per_language_thresholds_match(fresh):
+    committed, res = fresh
+    old = committed["methods"]["tfidf"]["per_language_threshold"]
+    new = res["methods"]["tfidf"]["per_language_threshold"]
+    for f in ("thresholds_tuned_on_train", "fold_thresholds", "language_detection_accuracy",
+              "vs_global_paired_bootstrap_95"):
+        assert new[f] == old[f], f
+    for f in REPORT_FIELDS:
+        assert new["test"][f] == old["test"][f], f
+
+
 def test_mock_llm_equals_rules_by_construction(fresh):
     _, res = fresh
     assert res["methods"]["llm"]["test_at_tuned"]["confusion"] == res["methods"]["rules"]["test_at_tuned"]["confusion"]

@@ -96,6 +96,38 @@ Reference costs per 1000 messages: flag everything = 521.6, flag nothing = 23920
 - (c) multilingual embeddings + linear head: `bank_otp-hinglish-1` 12, `bill_reminder-hi-2` 12, `bill_reminder-hinglish-2` 12, `delivery_update-hinglish-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `personal-en-1` 12
 - (d) LLM classifier [mock]: `delivery_update-hinglish-0` 12, `fraud_advisory-en-0` 12, `fraud_advisory-hinglish-2` 12, `job_genuine-hi-2` 12, `job_genuine-hinglish-2` 12, `promo-hi-0` 12, `upi_collect-en-1` 12, `delivery_update-hi-1` 4
 
+## Per-language thresholds vs one global threshold (held-out templates)
+
+Both are tuned on the same out-of-fold train scores with the same cost rule; the per-language rule tunes one threshold for each language. At prediction time the language comes from `lang.detect_language` (script, then common Hindi words in Roman letters), not from the label. It agreed with the generator's language on 100.0% of train and 100.0% of test messages; real text would be messier.
+
+| method | thresholds | threshold en / hi / hinglish | scam P | scam R | macro F1 (95% CI) | FN | FP | cost / 1000 msgs (95% CI) |
+|---|---|---|---|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | global | 0.24 / 0.24 / 0.24 | 86.2 | 100.0 | 92.3 (84.2-98.0) | 0 | 46 | 76.4 (19.6-156.1) |
+| (b) TF-IDF + logistic regression | per language | 0.40 / 0.24 / 0.42 | 91.7 | 100.0 | 95.7 (89.2-100.0) | 0 | 26 | 43.2 (0-103) |
+| (c) multilingual embeddings + linear head | global | 0.08 / 0.08 / 0.08 | 56.1 | 100.0 | 58.0 (47.4-69.5) | 0 | 225 | 373.8 (257.7-491.4) |
+| (c) multilingual embeddings + linear head | per language | 0.28 / 0.08 / 0.16 | 63.4 | 100.0 | 70.9 (59.9-81.3) | 0 | 166 | 275.7 (164.8-381.4) |
+
+Paired comparison on the same 1000 template resamples (per language minus global; a negative cost change means per-language is cheaper):
+
+| method | macro F1 change (95% CI) | cost / 1000 change (95% CI) | draws cheaper / dearer |
+|---|---|---|---|
+| (b) TF-IDF + logistic regression | +0.0 to +9.3 | -89.5 to +0 | 96.7% / 0.0% |
+| (c) multilingual embeddings + linear head | +7.2 to +18.4 | -155.2 to -49.1 | 100.0% / 0.0% |
+
+Per language with per-language thresholds, scam F1 / legit F1:
+
+| method | en | hi | hinglish |
+|---|---|---|---|
+| (b) TF-IDF + logistic regression | 94.1 / 94.1 | 99.0 / 99.0 | 94.1 / 94.1 |
+| (c) multilingual embeddings + linear head | 91.9 / 91.5 | 72.5 / 40.6 | 71.6 / 45.7 |
+
+Stability: the threshold each of the 5 out-of-fold train folds would pick on its own:
+
+| method | global | en | hi | hinglish |
+|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | 0.54, 0.40, 0.24, 0.36, 0.24 | 0.60, 0.40, 0.64, 0.50, 0.44 | 0.56, 0.58, 0.24, 0.36, 0.24 | 0.50, 0.42, 0.54, 0.48, 0.52 |
+| (c) multilingual embeddings + linear head | 0.16, 0.34, 0.08, 0.22, 0.28 | 0.60, 0.52, 0.82, 0.50, 0.28 | 0.50, 0.50, 0.08, 0.22, 0.38 | 0.16, 0.34, 0.44, 0.22, 0.40 |
+
 ## Run details
 
 - embedding encoder: `paraphrase-multilingual-MiniLM-L12-v2`

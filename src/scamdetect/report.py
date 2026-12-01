@@ -63,7 +63,7 @@ def run(
         if name == "rules":
             res, _ = evaluate_method(name, RuleClassifier, msgs, learned=False, **kw)
         elif name == "tfidf":
-            res, model = evaluate_method(name, TfidfLogReg, msgs, **kw)
+            res, model = evaluate_method(name, TfidfLogReg, msgs, per_language=True, **kw)
             res["top_features"] = {k: [f for f, _ in v[:10]] for k, v in model.top_features(10).items()}
         elif name == "embed":
             if fake_embeddings:
@@ -73,7 +73,7 @@ def run(
                 label = Path(encoder.model_name).name
             # One memoised encoder shared by every fold, so each text is encoded once.
             memo = MemoEncoder(encoder)
-            res, _ = evaluate_method(name, lambda m=memo: EmbeddingLinear(m), msgs, **kw)
+            res, _ = evaluate_method(name, lambda m=memo: EmbeddingLinear(m), msgs, per_language=True, **kw)
             res["encoder"] = label
         elif name == "llm":
             cfg = llm_config or LLMConfig.from_env()
@@ -201,6 +201,7 @@ def render_markdown(res: dict) -> str:
         errs = m["test_at_tuned"]["errors_by_template"]
         shown = ", ".join(f"`{k}` {v}" for k, v in list(errs.items())[:8]) or "none"
         lines.append(f"- {_label(name, m)}: {shown}")
+    lines += _per_language_section(res)
     extra = []
     if "embed" in res["methods"]:
         extra.append(f"- embedding encoder: `{res['methods']['embed']['encoder']}`")
@@ -214,6 +215,84 @@ def render_markdown(res: dict) -> str:
     extra.append(f"- python {env['python']}, numpy {env['numpy']}, scikit-learn {env['scikit_learn']}")
     lines += ["", "## Run details", ""] + extra + [""]
     return "\n".join(lines)
+
+
+def _per_language_section(res: dict) -> list[str]:
+    """Global vs per-language thresholds, for the methods that were run with ``per_language=True``."""
+    rows = {k: v for k, v in res["methods"].items() if "per_language_threshold" in v}
+    if not rows:
+        return []
+    acc = next(iter(rows.values()))["per_language_threshold"]["language_detection_accuracy"]
+    lines = [
+        "",
+        "## Per-language thresholds vs one global threshold (held-out templates)",
+        "",
+        "Both are tuned on the same out-of-fold train scores with the same cost rule; the per-language rule "
+        "tunes one threshold for each language. At prediction time the language comes from "
+        "`lang.detect_language` (script, then common Hindi words in Roman letters), not from the label. "
+        f"It agreed with the generator's language on {_pct(acc['train'])}% of train and {_pct(acc['test'])}% "
+        "of test messages; real text would be messier.",
+        "",
+        "| method | thresholds | threshold en / hi / hinglish | scam P | scam R | macro F1 (95% CI) | FN | FP "
+        "| cost / 1000 msgs (95% CI) |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        pl = m["per_language_threshold"]
+        g = m["threshold_tuned_on_train"]
+        for mode, t, thr in (
+            ("global", m["test_at_tuned"], f"{g:.2f} / {g:.2f} / {g:.2f}"),
+            ("per language", pl["test"], " / ".join(f"{pl['thresholds_tuned_on_train'][k]:.2f}" for k in
+                                                   ("en", "hi", "hinglish"))),
+        ):
+            b = t["bootstrap_95"]
+            lines.append(
+                f"| {_label(name, m)} | {mode} | {thr} | {_pct(t['scam']['precision'])} | "
+                f"{_pct(t['scam']['recall'])} | {_pct(t['macro_f1'])} "
+                f"({_pct(b['macro_f1'][0])}-{_pct(b['macro_f1'][1])}) | {t['fn']} | {t['fp']} | "
+                f"{t['cost']['per_1000_messages']:g} ({b['cost_per_1000'][0]:g}-{b['cost_per_1000'][1]:g}) |"
+            )
+    lines += [
+        "",
+        "Paired comparison on the same 1000 template resamples (per language minus global; a negative cost "
+        "change means per-language is cheaper):",
+        "",
+        "| method | macro F1 change (95% CI) | cost / 1000 change (95% CI) | draws cheaper / dearer |",
+        "|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        d = m["per_language_threshold"]["vs_global_paired_bootstrap_95"]
+        f1a, f1b = d["macro_f1_change"]
+        ca, cb = d["cost_per_1000_change"]
+        lines.append(
+            f"| {_label(name, m)} | {100 * f1a:+.1f} to {100 * f1b:+.1f} | {ca:+g} to {cb:+g} | "
+            f"{_pct(d['share_b_cheaper'])}% / {_pct(d['share_b_dearer'])}% |"
+        )
+    lines += [
+        "",
+        "Per language with per-language thresholds, scam F1 / legit F1:",
+        "",
+        "| method | en | hi | hinglish |",
+        "|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        bl = m["per_language_threshold"]["test"]["by_language"]
+        cells = [f"{_pct(bl[lang]['scam']['f1'])} / {_pct(bl[lang]['legit']['f1'])}" for lang in bl]
+        lines.append(f"| {_label(name, m)} | " + " | ".join(cells) + " |")
+    folded = {k: v for k, v in rows.items() if "fold_thresholds" in v["per_language_threshold"]}
+    if folded:
+        lines += [
+            "",
+            "Stability: the threshold each of the 5 out-of-fold train folds would pick on its own:",
+            "",
+            "| method | global | en | hi | hinglish |",
+            "|---|---|---|---|---|",
+        ]
+        for name, m in folded.items():
+            ft = m["per_language_threshold"]["fold_thresholds"]
+            cells = [", ".join(f"{t:.2f}" for t in ft[k]) for k in ("global", "en", "hi", "hinglish")]
+            lines.append(f"| {_label(name, m)} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def write(res: dict, out_dir: str | Path) -> None:
