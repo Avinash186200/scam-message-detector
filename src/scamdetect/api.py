@@ -1,7 +1,8 @@
 """Small FastAPI service.
 
 Environment: ``SCAMDETECT_METHOD`` (default ``tfidf``), ``SCAMDETECT_THRESHOLD``
-(default: cost-tuned on the train split), plus the ``SCAMDETECT_LLM_*``
+(default: cost-tuned on the train split), ``SCAMDETECT_THRESHOLD_MODE``
+(``global``, the default, or ``per_language``), plus the ``SCAMDETECT_LLM_*``
 variables read by the LLM adapter. The model is trained on first use from the
 synthetic generator, which takes a few seconds for TF-IDF.
 """
@@ -38,6 +39,8 @@ class ClassifyResponse(BaseModel):
     p_scam: float
     threshold: float
     method: str
+    language: str
+    threshold_mode: str
     explanation: ExplanationOut | None = None
 
 
@@ -45,7 +48,8 @@ class ClassifyResponse(BaseModel):
 def get_detector() -> Detector:
     method = os.environ.get("SCAMDETECT_METHOD", "tfidf")
     thr = os.environ.get("SCAMDETECT_THRESHOLD")
-    return Detector.build(method, threshold=float(thr) if thr else None)
+    mode = os.environ.get("SCAMDETECT_THRESHOLD_MODE") or "global"
+    return Detector.build(method, threshold=float(thr) if thr else None, threshold_mode=mode)
 
 
 app = FastAPI(

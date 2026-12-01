@@ -7,6 +7,9 @@ from scamdetect import api
 from scamdetect.cli import main
 from scamdetect.detector import Detector
 
+HINGLISH = "Aapka bijli connection aaj raat 9 baje kaat diya jayega. Turant officer ko call karo."
+HINDI = "आपका बिजली कनेक्शन आज काटा जाएगा। https://secure-verify-acct.example.net/n पर भुगतान करें"
+ENGLISH = "Your parcel is held at customs. Pay the clearance fee today to release it."
 SCAM = "Dear customer your PQR Bank account will be blocked today. Update KYC now: http://kyc-update-now.example/ab12"
 LEGIT = "Ghar safely pahunch gaya. Dinner ke baad call karta hoon."
 
@@ -91,3 +94,56 @@ def test_mock_llm_row_is_labelled_in_every_table(tmp_path):
     assert main(args) == 0
     md = (tmp_path / "RESULTS.md").read_text(encoding="utf-8")
     assert md.count("(d) LLM classifier") == md.count("(d) LLM classifier [mock]") >= 7
+
+
+@pytest.fixture(scope="module")
+def per_lang_detector():
+    return Detector.build("tfidf", threshold_mode="per_language", variants=3)
+
+
+def test_detector_per_language_routes_by_language(per_lang_detector):
+    det = per_lang_detector
+    assert set(det.lang_thresholds) == {"en", "hi", "hinglish"}
+    for text, lang in ((HINGLISH, "hinglish"), (HINDI, "hi"), (ENGLISH, "en")):
+        v = det.classify(text, with_explanation=False)
+        assert v.language == lang and v.threshold == det.lang_thresholds[lang]
+        assert v.to_dict()["threshold_mode"] == "per_language"
+
+
+def test_detector_global_mode_is_default():
+    det = Detector.build("rules")
+    v = det.classify(HINGLISH, with_explanation=False)
+    assert v.threshold_mode == "global" and v.threshold == det.threshold and v.language == "hinglish"
+    assert det.lang_thresholds is None
+
+
+def test_detector_rejects_bad_mode_combinations():
+    with pytest.raises(ValueError):
+        Detector.build("rules", threshold_mode="per_word")
+    with pytest.raises(ValueError):
+        Detector.build("rules", threshold=0.3, threshold_mode="per_language")
+
+
+def test_cli_threshold_mode(capsys):
+    assert main(["classify", HINGLISH, "--method", "rules", "--threshold-mode", "per_language"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["threshold_mode"] == "per_language" and out["language"] == "hinglish"
+    assert main(["explain", HINGLISH, "--method", "rules", "--threshold-mode", "per_language"]) == 0
+    assert "for language 'hinglish'" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        main(["classify", HINGLISH, "--threshold", "0.3", "--threshold-mode", "per_language"])
+    assert exc.value.code == 2
+
+
+def test_api_threshold_mode_from_env(monkeypatch):
+    monkeypatch.setenv("SCAMDETECT_METHOD", "rules")
+    monkeypatch.setenv("SCAMDETECT_THRESHOLD_MODE", "per_language")
+    monkeypatch.delenv("SCAMDETECT_THRESHOLD", raising=False)
+    api.get_detector.cache_clear()
+    try:
+        with TestClient(api.app) as c:
+            r = c.post("/classify", json={"text": HINDI, "explain": False}).json()
+        assert r["threshold_mode"] == "per_language" and r["language"] == "hi"
+        assert r["threshold"] == api.get_detector().lang_thresholds["hi"]
+    finally:
+        api.get_detector.cache_clear()

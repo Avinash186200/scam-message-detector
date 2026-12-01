@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .detector import METHODS
+from .detector import METHODS, THRESHOLD_MODES
 
 
 def _add_embed_args(p: argparse.ArgumentParser) -> None:
@@ -43,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
         c.add_argument("text")
         c.add_argument("--method", choices=METHODS, default="tfidf")
         c.add_argument("--threshold", type=float, default=None)
+        c.add_argument(
+            "--threshold-mode",
+            choices=THRESHOLD_MODES,
+            default="global",
+            help="one cost-tuned threshold for all messages, or one per detected language (en / hi / hinglish)",
+        )
         c.add_argument("--llm-explain", action="store_true", help="explain through the LLM adapter")
         _add_embed_args(c)
 
@@ -85,8 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd in ("classify", "explain"):
         from .detector import Detector
 
+        if args.threshold is not None and args.threshold_mode == "per_language":
+            ap.error("--threshold sets one global threshold; it cannot be combined with --threshold-mode per_language")
         det = Detector.build(
-            args.method, threshold=args.threshold, embed_model=args.embed_model, fake_embeddings=args.fake_embeddings
+            args.method,
+            threshold=args.threshold,
+            threshold_mode=args.threshold_mode,
+            embed_model=args.embed_model,
+            fake_embeddings=args.fake_embeddings,
         )
         verdict = det.classify(args.text, with_explanation=True, llm_explain=args.llm_explain)
         if args.cmd == "classify":
@@ -94,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             exp = verdict.explanation
             print(f"Verdict: {verdict.label.upper()} (p_scam={verdict.p_scam:.2f}, method={verdict.method})")
+            if verdict.threshold_mode == "per_language":
+                print(f"Threshold: {verdict.threshold:.2f} for language '{verdict.language}'")
             if exp.red_flags:
                 print("Why:")
                 for f in exp.red_flags:

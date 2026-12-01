@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .evaluate import best_threshold, out_of_fold
+from .evaluate import best_threshold, best_thresholds_by_language, out_of_fold
 from .explain import Explanation, explain, finalize
 from .generate import generate, split
+from .lang import detect_language
 from .llm import LLMClassifier, LLMClient, LLMConfig
 from .models import EmbeddingLinear, HashingEncoder, MemoEncoder, SentenceTransformerEncoder, TfidfLogReg
 from .rules import RuleClassifier
 
 METHODS = ("rules", "tfidf", "embed", "llm")
+THRESHOLD_MODES = ("global", "per_language")
 
 
 @dataclass
@@ -21,20 +23,43 @@ class Verdict:
     threshold: float
     method: str
     explanation: Explanation | None = None
+    language: str = ""
+    threshold_mode: str = "global"
 
     def to_dict(self) -> dict:
-        d = {"label": self.label, "p_scam": round(self.p_scam, 4), "threshold": self.threshold, "method": self.method}
+        d = {"label": self.label, "p_scam": round(self.p_scam, 4), "threshold": self.threshold, "method": self.method,
+             "language": self.language, "threshold_mode": self.threshold_mode}
         if self.explanation is not None:
             d["explanation"] = self.explanation.to_dict()
         return d
 
 
 class Detector:
-    def __init__(self, model, method: str, threshold: float, llm_client: LLMClient | None = None):
+    def __init__(
+        self,
+        model,
+        method: str,
+        threshold: float,
+        llm_client: LLMClient | None = None,
+        *,
+        threshold_mode: str = "global",
+        lang_thresholds: dict[str, float] | None = None,
+    ):
+        if threshold_mode not in THRESHOLD_MODES:
+            raise ValueError(f"threshold_mode must be one of {THRESHOLD_MODES}")
+        if threshold_mode == "per_language" and not lang_thresholds:
+            raise ValueError("threshold_mode 'per_language' needs lang_thresholds")
         self.model = model
         self.method = method
         self.threshold = threshold
         self.llm_client = llm_client
+        self.threshold_mode = threshold_mode
+        self.lang_thresholds = lang_thresholds
+
+    def threshold_for(self, language: str) -> float:
+        if self.threshold_mode == "per_language":
+            return self.lang_thresholds.get(language, self.threshold)
+        return self.threshold
 
     @classmethod
     def build(
@@ -42,6 +67,7 @@ class Detector:
         method: str = "tfidf",
         *,
         threshold: float | None = None,
+        threshold_mode: str = "global",
         cost_fn: float = 50.0,
         cost_fp: float = 1.0,
         embed_model: str | None = None,
@@ -54,9 +80,17 @@ class Detector:
 
         Without an explicit ``threshold``, learned models get the cost-tuned
         threshold from out-of-fold train predictions (same rule as the evaluation).
+        ``threshold_mode="per_language"`` also tunes one threshold per language
+        on the same scores; each message then uses the threshold of the language
+        ``detect_language`` assigns it. An explicit ``threshold`` is one global
+        value, so it cannot be combined with ``per_language``.
         """
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}")
+        if threshold_mode not in THRESHOLD_MODES:
+            raise ValueError(f"threshold_mode must be one of {THRESHOLD_MODES}")
+        if threshold is not None and threshold_mode == "per_language":
+            raise ValueError("an explicit threshold is global; drop it to use threshold_mode 'per_language'")
         cfg = llm_config or LLMConfig.from_env()
         client = LLMClient(cfg)
         train = split(generate(variants_per_template=variants, seed=seed), "train")
@@ -82,17 +116,25 @@ class Detector:
             learned = False
 
         model = factory().fit(texts, y)
+        lang_thresholds = None
         if threshold is None:
             if learned:
                 p = out_of_fold(factory, train)
             else:
                 p = model.predict_proba(texts)
             threshold = best_threshold(y, p, cost_fn, cost_fp)
-        return cls(model, method, threshold, llm_client=client)
+            if threshold_mode == "per_language":
+                langs = [detect_language(t) for t in texts]
+                lang_thresholds = best_thresholds_by_language(y, p, langs, cost_fn, cost_fp, threshold)
+        return cls(
+            model, method, threshold, llm_client=client, threshold_mode=threshold_mode, lang_thresholds=lang_thresholds
+        )
 
     def classify(self, text: str, with_explanation: bool = True, llm_explain: bool = False) -> Verdict:
         p = float(self.model.predict_proba([text])[0])
-        label = "scam" if p >= self.threshold else "legit"
+        language = detect_language(text)
+        threshold = self.threshold_for(language)
+        label = "scam" if p >= threshold else "legit"
         exp = None
         if with_explanation:
             exp = explain(text, self.llm_client if llm_explain else None)
@@ -102,5 +144,13 @@ class Detector:
                 if label == "scam" and not flags:
                     flags = ["Scored as likely scam by the classifier; no single rule explains it."]
                 exp = finalize(label, flags, [], exp.source, text)
-        return Verdict(label=label, p_scam=p, threshold=self.threshold, method=self.method, explanation=exp)
+        return Verdict(
+            label=label,
+            p_scam=p,
+            threshold=threshold,
+            method=self.method,
+            explanation=exp,
+            language=language,
+            threshold_mode=self.threshold_mode,
+        )
 
