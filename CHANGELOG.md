@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Per-language decision thresholds (`en` / `hi` / `hinglish`) for the learned models. Each is tuned on the same grouped out-of-fold train scores with the same 50:1 cost as the global threshold; nothing is tuned on test.
+- `lang.detect_language`: a script-and-keyword guess that routes a message to its language's threshold at prediction time, so the label is never used.
+- A results section comparing per-language with global thresholds for TF-IDF and the embedding model: held-out metrics with template-level bootstrap intervals, a paired bootstrap on the same template resamples, and the threshold each out-of-fold train fold would pick on its own. Every existing number in `results/` is unchanged.
+- `--threshold-mode global|per_language` for `classify` and `explain`, and `SCAMDETECT_THRESHOLD_MODE` for the API. The default is `global`. Responses now include the detected `language` and the `threshold_mode`.
+
+### Results
+
+- TF-IDF: false alarms 46 to 26 with no extra misses; macro F1 92.3 (84.2-98.0) to 95.7 (89.2-100.0). Embeddings: false alarms 225 to 166; macro F1 58.0 (47.4-69.5) to 70.9 (59.9-81.3). The intervals overlap for both models and the per-fold thresholds vary widely, so this is a promising option, not a proven gain.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added

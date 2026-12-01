@@ -55,6 +55,15 @@ scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results            # ab
 scamdetect evaluate --embed-model <hub id or local dir> --out /tmp/results  # adds the embedding row; a few minutes the first time
 ```
 
+### Per-language thresholds
+
+For TF-IDF and the embedding model, `evaluate_method(..., per_language=True)` also tunes one threshold per language on the same out-of-fold train scores (`best_thresholds_by_language`), with the same cost rule. Two details keep it honest:
+
+- **Routing never uses the label.** `lang.detect_language` guesses the language from the text: more Devanagari than Latin letters (links ignored) means `hi`; otherwise two or more common Hindi words in Roman letters ("hai", "ke", "nahi", "aap"...) mean `hinglish` (one is enough in a message of five words or fewer); otherwise `en`. The test set is routed the same way a live message would be. On the synthetic data the guess matches the generator on every message; real text would be messier.
+- **Both rules are compared on the same draws.** `paired_template_bootstrap` scores the global and the per-language predictions on the same 1000 template resamples and reports the change in macro F1 and cost. `fold_thresholds` records what each of the five out-of-fold train folds would pick on its own, which shows how much the choice moves.
+
+The results are in the last section of `RESULTS.md`. Per-language thresholds cut false alarms for both models with no extra misses, but the intervals overlap and the per-fold thresholds vary widely (the English threshold for the embedding model ranges from 0.28 to 0.82). The paired comparison is favourable partly by construction: the Hindi threshold equals the global one and the others are higher, so per-language thresholds flag a subset of what the global threshold flags.
+
 `--cost-fn` and `--cost-fp` change the cost ratio. The outputs are `metrics.json` (everything) and `RESULTS.md` (tables) in the `--out` folder. The default is `results/`, which holds the committed numbers, so only write there when you mean to regenerate them.
 
 ## 4. Reading the report
@@ -65,6 +74,7 @@ scamdetect evaluate --embed-model <hub id or local dir> --out /tmp/results  # ad
 - **Cost per 1000 messages:** compare it with the two trivial policies printed under the table. Flagging everything costs 521.6; flagging nothing costs 23,920.
 - **95% intervals:** these come from resampling whole test templates, 1000 times.
 - **Errors by template:** shows which held-out scripts a model gets wrong. Errors arrive in blocks of up to 12, one block per template, which is why the intervals are wide.
+- **Per-language thresholds:** the last section puts the per-language rule next to the global one for TF-IDF and the embedding model, with the paired comparison and the per-fold thresholds.
 
 ### Why the scores look high, and why we still trust the ranking only loosely
 
@@ -98,7 +108,7 @@ curl -s localhost:8000/classify -H 'content-type: application/json' \
   -d '{"text": "Congratulations! You won Rs 25,00,000 in the lucky draw. Pay Rs 4,500 tax to claim."}'
 ```
 
-On first use, the API trains the method named in `SCAMDETECT_METHOD` (default `tfidf`) from the generator, including the out-of-fold threshold. This takes a few seconds. `SCAMDETECT_THRESHOLD` overrides the threshold. Input is limited to 2,000 characters.
+On first use, the API trains the method named in `SCAMDETECT_METHOD` (default `tfidf`) from the generator, including the out-of-fold threshold. This takes a few seconds. `SCAMDETECT_THRESHOLD` overrides the threshold. `SCAMDETECT_THRESHOLD_MODE=per_language` (the CLI flag is `--threshold-mode per_language`) uses one threshold per detected language instead of the global one; the response then shows the `language` and the `threshold` that applied. Input is limited to 2,000 characters.
 
 ## 7. Using a real LLM
 

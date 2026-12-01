@@ -92,10 +92,27 @@ What we read from this:
 
 - **TF-IDF with character n-grams has the lowest cost on point estimates, but its intervals overlap with the rules baseline.** At its cost-tuned threshold it missed no held-out scam and flagged 46 of 314 legitimate messages, about a seventh of the cost of flagging everything. Its intervals are wide (macro F1 84.2-98.0, cost 19.6-156.1 per 1000) because the test set holds only 51 templates. They overlap the rules' intervals (73.1-92.3 and 79.7-3178), so this data cannot separate the two with confidence.
 - **A random split would have reported 100%.** When variants of one template land on both sides, both learned models score 99-100. On held-out templates they drop to 91-94. The held-out number is the honest one, and it is still optimistic (see Limitations).
-- **The embedding model ranks messages well but transfers its threshold badly.** At 0.5 it reaches 91.0 macro F1, close to TF-IDF. The cost-tuned threshold picked on train (0.08) is far too low on the test set and flags 225 legitimate messages. With a 50:1 cost, a single hard scam template in the training folds drags the threshold down, and the embedding scores for unseen legitimate wording seem to sit higher than the training folds suggested. That makes "tune the threshold per model, and per language" the first item on the roadmap.
+- **The embedding model ranks messages well but transfers its threshold badly.** At 0.5 it reaches 91.0 macro F1, close to TF-IDF. The cost-tuned threshold picked on train (0.08) is far too low on the test set and flags 225 legitimate messages. With a 50:1 cost, a single hard scam template in the training folds drags the threshold down, and the embedding scores for unseen legitimate wording seem to sit higher than the training folds suggested. The follow-up below tries one threshold per language.
 - **The rules look strong at 0.5 (95.7 macro F1), but that result is flattered.** The same person wrote the patterns and the templates. They also miss a whole held-out scam template (the "approve my collect request" UPI script) and flag fraud-awareness messages, because those messages talk about arrests and OTPs.
 - **The hardest legitimate messages are short personal ones.** TF-IDF and the embedding model flag every held-out personal message. That covers "Can you send me Rs 2,000 for the electricity bill?" in English and Hinglish, and even the Hindi "reached home safely" (only 2 messages, because a template with no slots yields few distinct variants). Fraud advisories, which mention "digital arrest" and "1930", come second. On real traffic, these are the cases a reviewer would see most often.
 - **Row (d) is not an LLM result.** With no API key the adapter calls a mock transport that runs the rule engine, so row (d) matches row (a) exactly, and a test checks that it does. That row shows the HTTP path loses nothing (0 parse failures, 0 call failures). To measure a real model, set `SCAMDETECT_LLM_BASE_URL`, `SCAMDETECT_LLM_API_KEY` and `SCAMDETECT_LLM_MODEL` and rerun. We have not published a real-LLM number.
+
+**Follow-up: one threshold per language**
+
+The global threshold is set by the hardest language, so we also tried one threshold per language (en / hi / hinglish). Each is tuned on the same grouped out-of-fold train scores with the same 50:1 cost, and nothing is tuned on test. At prediction time the language comes from a small script-and-keyword guess (`lang.detect_language`), not from the label. Full tables, including how the thresholds move across folds, are in [results/RESULTS.md](results/RESULTS.md). CI reruns the TF-IDF rows and checks them against `results/metrics.json`.
+
+| method | thresholds (en / hi / hinglish) | scam R | macro F1 (95% CI) | FN | FP | cost / 1000 msgs (95% CI) |
+|---|---|---|---|---|---|---|
+| (b) TF-IDF + LR, global | 0.24 / 0.24 / 0.24 | 100.0 | 92.3 (84.2-98.0) | 0 | 46 | 76.4 (19.6-156.1) |
+| (b) TF-IDF + LR, per language | 0.40 / 0.24 / 0.42 | 100.0 | 95.7 (89.2-100.0) | 0 | 26 | 43.2 (0-103) |
+| (c) embeddings + LR, global | 0.08 / 0.08 / 0.08 | 100.0 | 58.0 (47.4-69.5) | 0 | 225 | 373.8 (257.7-491.4) |
+| (c) embeddings + LR, per language | 0.28 / 0.08 / 0.16 | 100.0 | 70.9 (59.9-81.3) | 0 | 166 | 275.7 (164.8-381.4) |
+
+- **It helped on this test set, but the intervals overlap.** Both models flag fewer legitimate messages and miss no more scams. For both models the 95% intervals of the global and per-language results overlap, so on their own they do not show a real difference.
+- **The paired comparison looks better than it is.** On the same 1000 template resamples, per-language costs less in 96.7% of draws for TF-IDF (cost change -89.5 to +0 per 1000) and in all of them for the embedding model (-155.2 to -49.1). But that is close to built in: in both models the Hindi threshold equals the global one and the other two are higher, so per-language thresholds flag a subset of what the global threshold flags. It can only cost more if a raised threshold lets a scam through, and no held-out scam message scored in that gap.
+- **The thresholds are not stable.** Tuned on one out-of-fold train fold at a time, the English threshold ranges from 0.40 to 0.64 for TF-IDF and from 0.28 to 0.82 for the embedding model. The bootstrap resamples test templates only, so it leaves out this uncertainty from picking thresholds on about 34 train templates per language.
+- **It does not fix the embedding model.** Its Hindi and Hinglish legitimate messages are still flagged far too often (legit F1 40.6 and 45.7), and it stays well below its own 91.0 macro F1 at 0.5. Probability calibration is still on the roadmap.
+- **The default stays global.** Per-language thresholds are an option (`--threshold-mode per_language`, or `SCAMDETECT_THRESHOLD_MODE=per_language` for the API). The language guess matched the generator on every synthetic message; real text would be messier, and a misrouted message gets another language's threshold.
 
 Explanation output from the CLI:
 
@@ -126,7 +143,7 @@ What to do:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 49 tests, under a minute on a laptop CPU, no network
+pytest -q                                   # 66 tests, under a minute on a laptop CPU, no network
 
 scamdetect generate --out data/messages.jsonl          # 1,808 synthetic messages
 scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results   # embedding row omitted
@@ -135,6 +152,7 @@ pip install -e ".[embed]"                              # adds sentence-transform
 scamdetect evaluate --out /tmp/results                 # all four methods; a few minutes the first time (model download)
 
 scamdetect classify "Your KYC is pending, account will be blocked today. Update: http://kyc-update-now.example/x1"
+scamdetect classify "Aapka parcel customs pe ruka hai, fee bharo" --threshold-mode per_language
 scamdetect explain  "आपका आधार मनी लॉन्ड्रिंग केस से जुड़ा है, तुरंत पैसे भेजें"
 scamdetect serve                                       # http://127.0.0.1:8000/docs
 ```
@@ -166,11 +184,12 @@ src/scamdetect/
   models.py      (b) TF-IDF + LR, (c) embedding encoder + linear head, hashing stand-in
   llm.py         (d) httpx chat adapter, mock transport, LLM classifier
   explain.py     (e) red flags + fixed safety advice
-  evaluate.py    metrics, cost, threshold tuning, bootstrap, leakage check
+  evaluate.py    metrics, cost, threshold tuning (global or per language), bootstrap, leakage check
+  lang.py        en / hi / hinglish guess used to route per-language thresholds
   report.py      runs every method, writes results/
   detector.py    trained model + threshold + explainer, shared by CLI and API
   api.py, cli.py
-tests/           49 tests; no network, no model download
+tests/           66 tests; no network, no model download
 results/         metrics.json and RESULTS.md from the last full run
 docs/walkthrough.md
 ```
