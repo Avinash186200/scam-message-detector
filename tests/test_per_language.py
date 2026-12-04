@@ -66,7 +66,7 @@ def test_paired_bootstrap():
     assert same["share_b_cheaper"] == same["share_b_dearer"] == 0.0
     perfect = paired_template_bootstrap(msgs, flag_all, y, 50, 1)
     assert perfect["cost_per_1000_change"][1] < 0 and perfect["share_b_cheaper"] == 1.0
-    # same seed, same draws: the marginal intervals line up with template_bootstrap
+    # sanity check on the unpaired helper: perfect predictions cost nothing in every resample
     assert template_bootstrap(msgs, y, 50, 1)["cost_per_1000"] == [0.0, 0.0]
 
 
