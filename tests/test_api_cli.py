@@ -158,6 +158,8 @@ def test_api_threshold_mode_from_env(monkeypatch):
         ({"SCAMDETECT_THRESHOLD": "nan"}, "between 0 and 1"),
         ({"SCAMDETECT_THRESHOLD_MODE": "per_word"}, "SCAMDETECT_THRESHOLD_MODE"),
         ({"SCAMDETECT_METHOD": "bert"}, "SCAMDETECT_METHOD"),
+        ({"SCAMDETECT_CALIBRATION": "beta"}, "SCAMDETECT_CALIBRATION"),
+        ({"SCAMDETECT_METHOD": "rules", "SCAMDETECT_CALIBRATION": "isotonic"}, "needs a learned method"),
     ],
 )
 def test_api_settings_reject_bad_env(env, needle):
@@ -166,9 +168,11 @@ def test_api_settings_reject_bad_env(env, needle):
 
 
 def test_api_settings_defaults_and_valid_values():
-    assert api.settings_from_env({}) == {"method": "tfidf", "threshold": None, "threshold_mode": "global"}
+    defaults = {"method": "tfidf", "threshold": None, "threshold_mode": "global", "calibration": "none"}
+    assert api.settings_from_env({}) == defaults
     s = api.settings_from_env({"SCAMDETECT_METHOD": "rules", "SCAMDETECT_THRESHOLD": " 0.4 "})
-    assert s == {"method": "rules", "threshold": 0.4, "threshold_mode": "global"}
+    assert s == defaults | {"method": "rules", "threshold": 0.4}
+    assert api.settings_from_env({"SCAMDETECT_CALIBRATION": "isotonic"})["calibration"] == "isotonic"
 
 
 def test_api_conflicting_env_fails_at_startup_and_never_500s(monkeypatch):
@@ -184,5 +188,63 @@ def test_api_conflicting_env_fails_at_startup_and_never_500s(monkeypatch):
         r = TestClient(api.app).post("/classify", json={"text": SCAM})
         assert r.status_code == 503
         assert "SCAMDETECT_THRESHOLD" in r.json()["detail"]
+    finally:
+        api.get_detector.cache_clear()
+
+
+@pytest.fixture(scope="module")
+def calibrated_detector():
+    return Detector.build("tfidf", calibration="isotonic", variants=3)
+
+
+def test_detector_calibration_matches_the_evaluation(calibrated_detector):
+    from scamdetect.evaluate import Calibrator, best_threshold, cross_fit_calibrated, grouped_folds, out_of_fold
+    from scamdetect.generate import generate, split
+    from scamdetect.models import TfidfLogReg
+
+    det = calibrated_detector
+    train = split(generate(variants_per_template=3), "train")
+    y = [m.y for m in train]
+    raw = out_of_fold(TfidfLogReg, train)
+    calibrated = cross_fit_calibrated("isotonic", y, raw, grouped_folds(train))
+    assert det.threshold == best_threshold(y, calibrated, 50, 1)
+    v = det.classify(SCAM, with_explanation=False)
+    raw_p = det.model.predict_proba([SCAM])
+    assert v.p_scam == pytest.approx(float(Calibrator("isotonic").fit(raw, y).transform(raw_p)[0]))
+    assert v.calibration == "isotonic" and v.to_dict()["calibration"] == "isotonic"
+
+
+def test_detector_default_is_uncalibrated():
+    det = Detector.build("rules")
+    v = det.classify(SCAM, with_explanation=False)
+    assert v.calibration == "none" and v.p_scam == pytest.approx(det.model.predict_proba([SCAM])[0])
+
+
+def test_detector_rejects_calibration_for_untrained_methods():
+    with pytest.raises(ValueError, match="learned"):
+        Detector.build("rules", calibration="isotonic")
+    with pytest.raises(ValueError, match="calibration must be"):
+        Detector.build("tfidf", calibration="beta")
+
+
+def test_cli_classify_calibration_flag(capsys):
+    assert main(["classify", SCAM, "--calibration", "sigmoid"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["calibration"] == "sigmoid" and out["label"] == "scam"
+    with pytest.raises(SystemExit) as exc:
+        main(["classify", SCAM, "--method", "rules", "--calibration", "isotonic"])
+    assert exc.value.code == 2
+
+
+def test_api_calibration_from_env(monkeypatch):
+    monkeypatch.setenv("SCAMDETECT_METHOD", "tfidf")
+    monkeypatch.setenv("SCAMDETECT_CALIBRATION", "isotonic")
+    monkeypatch.delenv("SCAMDETECT_THRESHOLD", raising=False)
+    monkeypatch.delenv("SCAMDETECT_THRESHOLD_MODE", raising=False)
+    api.get_detector.cache_clear()
+    try:
+        with TestClient(api.app) as c:
+            r = c.post("/classify", json={"text": SCAM, "explain": False}).json()
+        assert r["calibration"] == "isotonic" and r["label"] == "scam"
     finally:
         api.get_detector.cache_clear()

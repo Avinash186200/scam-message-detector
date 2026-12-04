@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .detector import METHODS, THRESHOLD_MODES
+from .detector import LEARNED_METHODS, METHODS, THRESHOLD_MODES
 from .evaluate import CALIBRATIONS
 
 
@@ -57,6 +57,12 @@ def main(argv: list[str] | None = None) -> int:
             default="global",
             help="one cost-tuned threshold for all messages, or one per detected language (en / hi / hinglish)",
         )
+        c.add_argument(
+            "--calibration",
+            choices=CALIBRATIONS,
+            default="none",
+            help="calibrate the score on out-of-fold train scores before the threshold (tfidf and embed only)",
+        )
         c.add_argument("--llm-explain", action="store_true", help="explain through the LLM adapter")
         _add_embed_args(c)
 
@@ -102,10 +108,13 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.threshold is not None and args.threshold_mode == "per_language":
             ap.error("--threshold sets one global threshold; it cannot be combined with --threshold-mode per_language")
+        if args.calibration != "none" and args.method not in LEARNED_METHODS:
+            ap.error(f"--calibration applies to the learned methods ({', '.join(LEARNED_METHODS)}) only")
         det = Detector.build(
             args.method,
             threshold=args.threshold,
             threshold_mode=args.threshold_mode,
+            calibration=args.calibration,
             embed_model=args.embed_model,
             fake_embeddings=args.fake_embeddings,
         )

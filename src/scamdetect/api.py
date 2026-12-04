@@ -2,12 +2,15 @@
 
 Environment: ``SCAMDETECT_METHOD`` (default ``tfidf``), ``SCAMDETECT_THRESHOLD``
 (default: cost-tuned on the train split), ``SCAMDETECT_THRESHOLD_MODE``
-(``global``, the default, or ``per_language``), plus the ``SCAMDETECT_LLM_*``
+(``global``, the default, or ``per_language``), ``SCAMDETECT_CALIBRATION``
+(``none``, the default, ``isotonic`` or ``sigmoid``; ``tfidf`` and ``embed``
+only), plus the ``SCAMDETECT_LLM_*``
 variables read by the LLM adapter. The model is trained on first use from the
 synthetic generator, which takes a few seconds for TF-IDF.
 
 The variables are checked when the app starts, so a bad value or a conflicting
-pair (an explicit threshold with ``per_language`` mode) stops start-up with a
+pair (an explicit threshold with ``per_language`` mode, or calibration with
+a method that is not trained) stops start-up with a
 message that names the variable. If the app is served without its lifespan
 hook, the same check runs on the first request and answers 503 with that
 message instead of a bare 500.
@@ -25,7 +28,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .detector import METHODS, THRESHOLD_MODES, Detector
+from .detector import LEARNED_METHODS, METHODS, THRESHOLD_MODES, Detector
+from .evaluate import CALIBRATIONS
 
 MAX_CHARS = 2000
 
@@ -50,6 +54,7 @@ class ClassifyResponse(BaseModel):
     method: str
     language: str
     threshold_mode: str
+    calibration: str
     explanation: ExplanationOut | None = None
 
 
@@ -80,7 +85,15 @@ def settings_from_env(env: Mapping[str, str] | None = None) -> dict:
                 "SCAMDETECT_THRESHOLD sets one global threshold, so it cannot be combined with "
                 "SCAMDETECT_THRESHOLD_MODE=per_language; unset one of them"
             )
-    return {"method": method, "threshold": threshold, "threshold_mode": mode}
+    calibration = env.get("SCAMDETECT_CALIBRATION") or "none"
+    if calibration not in CALIBRATIONS:
+        raise ConfigError(f"SCAMDETECT_CALIBRATION={calibration!r} is not one of {', '.join(CALIBRATIONS)}")
+    if calibration != "none" and method not in LEARNED_METHODS:
+        raise ConfigError(
+            f"SCAMDETECT_CALIBRATION={calibration!r} needs a learned method "
+            f"({', '.join(LEARNED_METHODS)}), but SCAMDETECT_METHOD={method!r}"
+        )
+    return {"method": method, "threshold": threshold, "threshold_mode": mode, "calibration": calibration}
 
 
 @lru_cache(maxsize=1)

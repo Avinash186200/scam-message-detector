@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .evaluate import best_threshold, best_thresholds_by_language, out_of_fold
+from .evaluate import (
+    CALIBRATIONS,
+    Calibrator,
+    best_threshold,
+    best_thresholds_by_language,
+    cross_fit_calibrated,
+    grouped_folds,
+    out_of_fold,
+)
 from .explain import Explanation, explain, finalize
 from .generate import generate, split
 from .lang import detect_language
@@ -13,6 +21,7 @@ from .models import EmbeddingLinear, HashingEncoder, MemoEncoder, SentenceTransf
 from .rules import RuleClassifier
 
 METHODS = ("rules", "tfidf", "embed", "llm")
+LEARNED_METHODS = ("tfidf", "embed")  # trained, so they have out-of-fold scores to calibrate on
 THRESHOLD_MODES = ("global", "per_language")
 
 
@@ -25,6 +34,7 @@ class Verdict:
     explanation: Explanation | None = None
     language: str = ""
     threshold_mode: str = "global"
+    calibration: str = "none"
 
     def to_dict(self) -> dict:
         d = {
@@ -34,6 +44,7 @@ class Verdict:
             "method": self.method,
             "language": self.language,
             "threshold_mode": self.threshold_mode,
+            "calibration": self.calibration,
         }
         if self.explanation is not None:
             d["explanation"] = self.explanation.to_dict()
@@ -50,6 +61,7 @@ class Detector:
         *,
         threshold_mode: str = "global",
         lang_thresholds: dict[str, float] | None = None,
+        calibrator: Calibrator | None = None,
     ):
         if threshold_mode not in THRESHOLD_MODES:
             raise ValueError(f"threshold_mode must be one of {THRESHOLD_MODES}")
@@ -61,6 +73,7 @@ class Detector:
         self.llm_client = llm_client
         self.threshold_mode = threshold_mode
         self.lang_thresholds = lang_thresholds
+        self.calibrator = calibrator or Calibrator("none")
 
     def threshold_for(self, language: str) -> float:
         if self.threshold_mode == "per_language":
@@ -79,6 +92,7 @@ class Detector:
         embed_model: str | None = None,
         fake_embeddings: bool = False,
         llm_config: LLMConfig | None = None,
+        calibration: str = "none",
         variants: int = 12,
         seed: int = 0,
     ) -> Detector:
@@ -90,6 +104,12 @@ class Detector:
         on the same scores; each message then uses the threshold of the language
         ``detect_language`` assigns it. An explicit ``threshold`` is one global
         value, so it cannot be combined with ``per_language``.
+
+        ``calibration`` (``isotonic`` or ``sigmoid``, learned models only) fits
+        a calibrator on the out-of-fold train scores, as the evaluation does;
+        thresholds are then tuned on cross-fitted calibrated scores, and every
+        score the detector returns is calibrated. An explicit ``threshold``
+        applies to the calibrated score.
         """
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}")
@@ -97,6 +117,10 @@ class Detector:
             raise ValueError(f"threshold_mode must be one of {THRESHOLD_MODES}")
         if threshold is not None and threshold_mode == "per_language":
             raise ValueError("an explicit threshold is global; drop it to use threshold_mode 'per_language'")
+        if calibration not in CALIBRATIONS:
+            raise ValueError(f"calibration must be one of {CALIBRATIONS}")
+        if calibration != "none" and method not in LEARNED_METHODS:
+            raise ValueError(f"calibration applies to the learned methods ({', '.join(LEARNED_METHODS)}) only")
         cfg = llm_config or LLMConfig.from_env()
         client = LLMClient(cfg)
         train = split(generate(variants_per_template=variants, seed=seed), "train")
@@ -123,21 +147,31 @@ class Detector:
 
         model = factory().fit(texts, y)
         lang_thresholds = None
+        calibrator = Calibrator(calibration)
+        p = None
+        if calibration != "none":
+            p_raw = out_of_fold(factory, train)
+            calibrator.fit(p_raw, y)
+            p = cross_fit_calibrated(calibration, y, p_raw, grouped_folds(train)).tolist()
         if threshold is None:
-            if learned:
-                p = out_of_fold(factory, train)
-            else:
-                p = model.predict_proba(texts)
+            if p is None:
+                p = out_of_fold(factory, train) if learned else model.predict_proba(texts)
             threshold = best_threshold(y, p, cost_fn, cost_fp)
             if threshold_mode == "per_language":
                 langs = [detect_language(t) for t in texts]
                 lang_thresholds = best_thresholds_by_language(y, p, langs, cost_fn, cost_fp, threshold)
         return cls(
-            model, method, threshold, llm_client=client, threshold_mode=threshold_mode, lang_thresholds=lang_thresholds
+            model,
+            method,
+            threshold,
+            llm_client=client,
+            threshold_mode=threshold_mode,
+            lang_thresholds=lang_thresholds,
+            calibrator=calibrator,
         )
 
     def classify(self, text: str, with_explanation: bool = True, llm_explain: bool = False) -> Verdict:
-        p = float(self.model.predict_proba([text])[0])
+        p = float(self.calibrator.transform(self.model.predict_proba([text]))[0])
         language = detect_language(text)
         threshold = self.threshold_for(language)
         label = "scam" if p >= threshold else "legit"
@@ -158,4 +192,5 @@ class Detector:
             explanation=exp,
             language=language,
             threshold_mode=self.threshold_mode,
+            calibration=self.calibrator.kind,
         )
