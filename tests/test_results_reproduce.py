@@ -84,5 +84,9 @@ def test_calibration_section_matches(fresh):
             "ece",
         ):
             assert new[kind][f] == old[kind][f], (kind, f)
+        if kind != "none":
+            # The README's "never worse" and paired-draw shares rest on this.
+            f = "vs_none_paired_bootstrap_95"
+            assert new[kind][f] == old[kind][f], (kind, f)
         for f in REPORT_FIELDS:
             assert new[kind]["test"][f] == old[kind]["test"][f], (kind, f)
