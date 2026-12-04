@@ -107,8 +107,9 @@ def mock_transport() -> httpx.MockTransport:
                 "id": "mock-1",
                 "object": "chat.completion",
                 "model": body.get("model", "mock-rules"),
-                "choices": [{"index": 0, "message": {"role": "assistant", "content": content},
-                             "finish_reason": "stop"}],
+                "choices": [
+                    {"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
+                ],
             },
         )
 
@@ -122,8 +123,7 @@ class LLMClient:
             transport = mock_transport()
         base = "http://mock.invalid/v1" if self.config.is_mock else self.config.base_url.rstrip("/")
         headers = {"Authorization": f"Bearer {self.config.api_key}"} if self.config.api_key else {}
-        self._http = httpx.Client(base_url=base, headers=headers, timeout=self.config.timeout_s,
-                                  transport=transport)
+        self._http = httpx.Client(base_url=base, headers=headers, timeout=self.config.timeout_s, transport=transport)
 
     def close(self) -> None:
         self._http.close()

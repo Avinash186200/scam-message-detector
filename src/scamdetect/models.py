@@ -47,11 +47,23 @@ class TfidfLogReg:
                     "features",
                     FeatureUnion(
                         [
-                            ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2,
-                                                     token_pattern=WORD_TOKEN, sublinear_tf=True,
-                                                     lowercase=True)),
-                            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2,
-                                                     sublinear_tf=True, lowercase=True)),
+                            (
+                                "word",
+                                TfidfVectorizer(
+                                    analyzer="word",
+                                    ngram_range=(1, 2),
+                                    min_df=2,
+                                    token_pattern=WORD_TOKEN,
+                                    sublinear_tf=True,
+                                    lowercase=True,
+                                ),
+                            ),
+                            (
+                                "char",
+                                TfidfVectorizer(
+                                    analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, lowercase=True
+                                ),
+                            ),
                         ]
                     ),
                 ),
@@ -103,8 +115,9 @@ class SentenceTransformerEncoder:
 
     def encode(self, texts):
         return np.asarray(
-            self.model.encode(list(texts), batch_size=self.batch_size, normalize_embeddings=True,
-                              show_progress_bar=False)
+            self.model.encode(
+                list(texts), batch_size=self.batch_size, normalize_embeddings=True, show_progress_bar=False
+            )
         )
 
 

@@ -20,8 +20,13 @@ def fresh():
     committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
     c = committed["cost"]
     d = committed["data"]
-    res = run(("rules", "tfidf", "llm"), variants=d["variants_per_template"], seed=d["seed"],
-              cost_fn=c["false_negative"], cost_fp=c["false_positive"])
+    res = run(
+        ("rules", "tfidf", "llm"),
+        variants=d["variants_per_template"],
+        seed=d["seed"],
+        cost_fn=c["false_negative"],
+        cost_fp=c["false_positive"],
+    )
     return committed, res
 
 
@@ -45,8 +50,12 @@ def test_per_language_thresholds_match(fresh):
     committed, res = fresh
     old = committed["methods"]["tfidf"]["per_language_threshold"]
     new = res["methods"]["tfidf"]["per_language_threshold"]
-    for f in ("thresholds_tuned_on_train", "fold_thresholds", "language_detection_accuracy",
-              "vs_global_paired_bootstrap_95"):
+    for f in (
+        "thresholds_tuned_on_train",
+        "fold_thresholds",
+        "language_detection_accuracy",
+        "vs_global_paired_bootstrap_95",
+    ):
         assert new[f] == old[f], f
     for f in REPORT_FIELDS:
         assert new["test"][f] == old["test"][f], f

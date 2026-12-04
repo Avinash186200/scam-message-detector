@@ -32,10 +32,7 @@ SAFETY_ADVICE = {
     ],
 }
 SAFE_NOTE = {
-    "en": (
-        "No strong scam signs found. If in doubt, contact the sender through an official channel "
-        "you already know."
-    ),
+    "en": ("No strong scam signs found. If in doubt, contact the sender through an official channel you already know."),
     "hi": "धोखाधड़ी के बड़े संकेत नहीं मिले। शक हो तो भेजने वाले से किसी जाने-पहचाने आधिकारिक माध्यम से संपर्क करें।",
 }
 

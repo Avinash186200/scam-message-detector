@@ -208,8 +208,7 @@ def render_markdown(res: dict) -> str:
     if "llm" in res["methods"]:
         m = res["methods"]["llm"]
         extra.append(
-            f"- LLM backend: {m['backend']}; parse failures {m['parse_failures']}, "
-            f"call failures {m['call_failures']}"
+            f"- LLM backend: {m['backend']}; parse failures {m['parse_failures']}, call failures {m['call_failures']}"
         )
     env = res["environment"]
     extra.append(f"- python {env['python']}, numpy {env['numpy']}, scikit-learn {env['scikit_learn']}")
@@ -242,8 +241,11 @@ def _per_language_section(res: dict) -> list[str]:
         g = m["threshold_tuned_on_train"]
         for mode, t, thr in (
             ("global", m["test_at_tuned"], f"{g:.2f} / {g:.2f} / {g:.2f}"),
-            ("per language", pl["test"], " / ".join(f"{pl['thresholds_tuned_on_train'][k]:.2f}" for k in
-                                                   ("en", "hi", "hinglish"))),
+            (
+                "per language",
+                pl["test"],
+                " / ".join(f"{pl['thresholds_tuned_on_train'][k]:.2f}" for k in ("en", "hi", "hinglish")),
+            ),
         ):
             b = t["bootstrap_95"]
             lines.append(

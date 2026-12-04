@@ -27,8 +27,14 @@ class Verdict:
     threshold_mode: str = "global"
 
     def to_dict(self) -> dict:
-        d = {"label": self.label, "p_scam": round(self.p_scam, 4), "threshold": self.threshold, "method": self.method,
-             "language": self.language, "threshold_mode": self.threshold_mode}
+        d = {
+            "label": self.label,
+            "p_scam": round(self.p_scam, 4),
+            "threshold": self.threshold,
+            "method": self.method,
+            "language": self.language,
+            "threshold_mode": self.threshold_mode,
+        }
         if self.explanation is not None:
             d["explanation"] = self.explanation.to_dict()
         return d
@@ -153,4 +159,3 @@ class Detector:
             language=language,
             threshold_mode=self.threshold_mode,
         )
-

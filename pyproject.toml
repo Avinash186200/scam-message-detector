@@ -42,3 +42,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # message templates are prose data; wrapping them hurts readability
 "src/scamdetect/templates.py" = ["E501"]
+
+[tool.ruff.format]
+# same reason: the formatter would put every template tuple's opening and closing on its own line
+exclude = ["src/scamdetect/templates.py"]

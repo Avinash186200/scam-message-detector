@@ -18,6 +18,7 @@ pip install -e ".[dev]"            # minimum versions, as a user would
 # or, to match CI exactly:
 pip install -r requirements-ci.txt && pip install --no-deps -e .
 ruff check src tests
+ruff format --check .     # or `ruff format .` to fix
 pytest -q
 ```
 

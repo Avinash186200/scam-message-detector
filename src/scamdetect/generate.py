@@ -23,8 +23,16 @@ POWER_COS = ["City Power Board", "State Electricity Board", "Metro Power Ltd"]
 COMPANIES = ["ABC Retail", "PQR Tech", "LMN Mart", "XYZ Solutions"]
 
 SCAM_DOMAINS = [
-    "kyc-update-now", "secure-verify-acct", "bill-pay-fast", "redelivery-fee", "claim-gift-today",
-    "quick-loan-app", "task-earn-daily", "case-statement", "refund-help-desk", "power-bill-update",
+    "kyc-update-now",
+    "secure-verify-acct",
+    "bill-pay-fast",
+    "redelivery-fee",
+    "claim-gift-today",
+    "quick-loan-app",
+    "task-earn-daily",
+    "case-statement",
+    "refund-help-desk",
+    "power-bill-update",
 ]
 TLDS = [".example", ".example.net", ".example.org"]
 
@@ -108,7 +116,11 @@ def _fill(template: str, rng: random.Random) -> str:
 # alone, that writing habit becomes a label proxy. Swapping at random for both labels
 # removes it.
 REGISTER_SWAPS = [
-    ("karein", "karo"), ("bharein", "bharo"), ("bhejein", "bhejo"), ("rahein", "raho"), ("aayein", "aao"),
+    ("karein", "karo"),
+    ("bharein", "bharo"),
+    ("bhejein", "bhejo"),
+    ("rahein", "raho"),
+    ("aayein", "aao"),
 ]
 
 

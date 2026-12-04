@@ -75,7 +75,10 @@ def test_evaluate_method_per_language_uses_train_only():
     res, _ = evaluate_method("tfidf", TfidfLogReg, msgs, per_language=True, leakage_check=False)
     pl = res["per_language_threshold"]
     assert set(pl) == {
-        "thresholds_tuned_on_train", "language_detection_accuracy", "test", "vs_global_paired_bootstrap_95",
+        "thresholds_tuned_on_train",
+        "language_detection_accuracy",
+        "test",
+        "vs_global_paired_bootstrap_95",
         "fold_thresholds",
     }
     # the thresholds are exactly what the train out-of-fold scores give; test plays no part

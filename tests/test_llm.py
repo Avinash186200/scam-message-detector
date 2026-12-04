@@ -120,8 +120,9 @@ def test_explain_with_mock_llm():
 
 
 def test_llm_cannot_remove_fixed_advice_and_items_are_capped():
-    reply = json.dumps({"verdict": "scam", "red_flags": ["x" * 500] * 20,
-                        "advice": ["Call 1800-FAKE instead of the helpline."]})
+    reply = json.dumps(
+        {"verdict": "scam", "red_flags": ["x" * 500] * 20, "advice": ["Call 1800-FAKE instead of the helpline."]}
+    )
     e = explain(SCAM, LLMClient(real_config(), transport=scripted([(200, reply)])))
     assert len(e.red_flags) == 6 and all(len(f) <= 160 for f in e.red_flags)
     assert any(HELPLINE in a for a in e.advice[:4])  # fixed advice comes first, unchanged
