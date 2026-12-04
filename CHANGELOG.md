@@ -19,7 +19,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The API answered HTTP 500 when the `SCAMDETECT_*` settings were invalid or conflicted (for example `SCAMDETECT_THRESHOLD` with `SCAMDETECT_THRESHOLD_MODE=per_language`). It now refuses to start with a message naming the variable, or answers 503 with that message if run without its start-up hook.
+- The API answered HTTP 500 when the `SCAMDETECT_*` settings were invalid or conflicted (for example `SCAMDETECT_THRESHOLD` with `SCAMDETECT_THRESHOLD_MODE=per_language`). It now refuses to start with a message naming the variable, or answers 503 with that message if run without its start-up hook. As part of this, `SCAMDETECT_THRESHOLD` must now be a number from 0 to 1 (values such as 1.5 used to be accepted), and a value of only spaces counts as unset.
 
 ### Results
 
