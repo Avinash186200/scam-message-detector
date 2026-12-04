@@ -152,7 +152,9 @@ class Detector:
         if calibration != "none":
             p_raw = out_of_fold(factory, train)
             calibrator.fit(p_raw, y)
-            p = cross_fit_calibrated(calibration, y, p_raw, grouped_folds(train)).tolist()
+            if threshold is None:
+                # Cross-fitted scores are only needed to choose the threshold.
+                p = cross_fit_calibrated(calibration, y, p_raw, grouped_folds(train)).tolist()
         if threshold is None:
             if p is None:
                 p = out_of_fold(factory, train) if learned else model.predict_proba(texts)
