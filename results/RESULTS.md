@@ -128,8 +128,60 @@ Stability: the threshold each of the 5 out-of-fold train folds would pick on its
 | (b) TF-IDF + logistic regression | 0.54, 0.40, 0.24, 0.36, 0.24 | 0.60, 0.40, 0.64, 0.50, 0.44 | 0.56, 0.58, 0.24, 0.36, 0.24 | 0.50, 0.42, 0.54, 0.48, 0.52 |
 | (c) multilingual embeddings + linear head | 0.16, 0.34, 0.08, 0.22, 0.28 | 0.60, 0.52, 0.82, 0.50, 0.28 | 0.50, 0.50, 0.08, 0.22, 0.38 | 0.16, 0.34, 0.44, 0.22, 0.40 |
 
+## Calibration before the threshold (held-out templates)
+
+Each calibrator is fit on the grouped out-of-fold train scores. The threshold is then tuned with the same cost rule on cross-fitted calibrated train scores (each fold mapped by a calibrator fit on the other folds). The map applied to test is fit on all out-of-fold train scores; test plays no part. Calibration is monotone, so it cannot change how messages are ranked, only where the threshold falls.
+
+| method | calibration | threshold | scam P (95% CI) | scam R (95% CI) | false-alarm rate (95% CI) | macro F1 (95% CI) | FN | FP | cost / 1000 msgs (95% CI) |
+|---|---|---|---|---|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | none | 0.24 | 86.2 (72.7-96.5) | 100.0 (100.0-100.0) | 14.6 (3.7-28.8) | 92.3 (84.2-98.0) | 0 | 46 | 76.4 (19.6-156.1) |
+| (b) TF-IDF + logistic regression | isotonic | 0.06 | 86.5 (73.1-96.7) | 100.0 (100.0-100.0) | 14.3 (3.6-28.1) | 92.5 (84.3-98.0) | 0 | 45 | 74.8 (19.6-154.5) |
+| (b) TF-IDF + logistic regression | sigmoid | 0.02 | 81.4 (65.8-93.6) | 100.0 (100.0-100.0) | 21.0 (7.4-36.5) | 89.0 (80.4-96.3) | 0 | 66 | 109.6 (36.5-192.6) |
+| (c) multilingual embeddings + linear head | none | 0.08 | 56.1 (42.3-70.1) | 100.0 (100.0-100.0) | 71.7 (57.1-84.0) | 58.0 (47.4-69.5) | 0 | 225 | 373.8 (257.7-491.4) |
+| (c) multilingual embeddings + linear head | isotonic | 0.04 | 56.5 (42.6-70.2) | 100.0 (100.0-100.0) | 70.7 (55.8-83.0) | 58.8 (48.2-70.1) | 0 | 222 | 368.8 (251.7-486.9) |
+| (c) multilingual embeddings + linear head | sigmoid | 0.02 | 53.7 (40.2-67.7) | 100.0 (100.0-100.0) | 79.0 (64.8-89.5) | 52.3 (41.3-64.0) | 0 | 248 | 412 (292.4-535.5) |
+
+Probability quality: Brier score and expected calibration error (10 equal-width bins; lower is better). Train figures use the cross-fitted out-of-fold scores; test intervals come from the same template resamples.
+
+| method | calibration | Brier train | Brier test (95% CI) | ECE train | ECE test (95% CI) |
+|---|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | none | 0.097 | 0.052 (0.026-0.085) | 0.120 | 0.113 (0.090-0.163) |
+| (b) TF-IDF + logistic regression | isotonic | 0.089 | 0.051 (0.002-0.111) | 0.061 | 0.049 (0.011-0.113) |
+| (b) TF-IDF + logistic regression | sigmoid | 0.084 | 0.045 (0.001-0.099) | 0.032 | 0.046 (0.013-0.107) |
+| (c) multilingual embeddings + linear head | none | 0.106 | 0.085 (0.051-0.123) | 0.044 | 0.093 (0.076-0.153) |
+| (c) multilingual embeddings + linear head | isotonic | 0.111 | 0.080 (0.048-0.118) | 0.035 | 0.086 (0.053-0.136) |
+| (c) multilingual embeddings + linear head | sigmoid | 0.107 | 0.078 (0.042-0.119) | 0.036 | 0.071 (0.058-0.127) |
+
+Stability: the threshold each of the 5 out-of-fold train folds would pick on its own, and the spread (max - min). Calibrated thresholds are on the calibrated probability scale, so the spreads are not directly comparable; the last column is: it applies each fold's threshold to the held-out templates (a diagnostic only, never used to choose anything).
+
+| method | calibration | fold thresholds | spread | held-out FN / FP at each fold's threshold |
+|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | none | 0.54, 0.40, 0.24, 0.36, 0.24 | 0.30 | 12/24, 0/24, 0/46, 0/25, 0/46 |
+| (b) TF-IDF + logistic regression | isotonic | 0.60, 0.26, 0.06, 0.16, 0.06 | 0.54 | 12/24, 11/24, 0/45, 0/34, 0/45 |
+| (b) TF-IDF + logistic regression | sigmoid | 0.74, 0.32, 0.02, 0.20, 0.02 | 0.72 | 12/24, 0/24, 0/66, 0/25, 0/66 |
+| (c) multilingual embeddings + linear head | none | 0.16, 0.34, 0.08, 0.22, 0.28 | 0.26 | 0/155, 1/86, 0/225, 0/128, 0/103 |
+| (c) multilingual embeddings + linear head | isotonic | 0.04, 0.30, 0.18, 0.16, 0.20 | 0.26 | 0/222, 0/97, 0/100, 0/149, 0/100 |
+| (c) multilingual embeddings + linear head | sigmoid | 0.08, 0.28, 0.02, 0.14, 0.22 | 0.26 | 0/166, 2/86, 0/248, 0/130, 0/100 |
+
+With truly calibrated probabilities the cost-optimal cut is cost_fp / (cost_fp + cost_fn) = 0.0196, with no tuning at all. Held-out FN / FP at that fixed cut:
+
+| method | none | isotonic | sigmoid |
+|---|---|---|---|
+| (b) TF-IDF + logistic regression | 0 / 314 | 0 / 45 | 0 / 69 |
+| (c) multilingual embeddings + linear head | 0 / 297 | 0 / 224 | 0 / 248 |
+
+Paired comparison with no calibration on the same 1000 template resamples (calibrated minus none; a negative cost change means calibration is cheaper):
+
+| method | calibration | macro F1 change (95% CI) | cost / 1000 change (95% CI) | draws cheaper / dearer |
+|---|---|---|---|---|
+| (b) TF-IDF + logistic regression | isotonic | +0.0 to +0.5 | -5.1 to +0 | 64.4% / 0.0% |
+| (b) TF-IDF + logistic regression | sigmoid | -7.6 to -0.4 | +3.3 to +73.6 | 0.0% / 99.4% |
+| (c) multilingual embeddings + linear head | isotonic | +0.0 to +1.5 | -11.4 to +0 | 95.8% / 0.0% |
+| (c) multilingual embeddings + linear head | sigmoid | -8.9 to -2.6 | +16.3 to +63.8 | 0.0% / 100.0% |
+
 ## Run details
 
 - embedding encoder: `paraphrase-multilingual-MiniLM-L12-v2`
 - LLM backend: mock (rule engine behind the HTTP adapter); parse failures 0, call failures 0
+- calibration applied in the main tables: none
 - python 3.11.9, numpy 2.4.4, scikit-learn 1.9.0

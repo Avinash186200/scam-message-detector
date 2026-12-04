@@ -64,3 +64,25 @@ def test_per_language_thresholds_match(fresh):
 def test_mock_llm_equals_rules_by_construction(fresh):
     _, res = fresh
     assert res["methods"]["llm"]["test_at_tuned"]["confusion"] == res["methods"]["rules"]["test_at_tuned"]["confusion"]
+
+
+def test_calibration_section_matches(fresh):
+    committed, res = fresh
+    assert committed["calibration"] == res["calibration"] == "none"
+    old = committed["methods"]["tfidf"]["calibration"]
+    new = res["methods"]["tfidf"]["calibration"]
+    assert set(new) == set(old) == {"none", "isotonic", "sigmoid"}
+    for kind in old:
+        for f in (
+            "threshold_tuned_on_train",
+            "fold_thresholds",
+            "fold_thresholds_on_test",
+            "at_cost_implied_threshold",
+            "test_false_alarm_rate",
+            "test_scores_bootstrap_95",
+            "brier",
+            "ece",
+        ):
+            assert new[kind][f] == old[kind][f], (kind, f)
+        for f in REPORT_FIELDS:
+            assert new[kind]["test"][f] == old[kind]["test"][f], (kind, f)

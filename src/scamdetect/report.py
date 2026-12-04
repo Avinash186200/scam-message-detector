@@ -35,7 +35,14 @@ def run(
     embed_model: str | None = None,
     fake_embeddings: bool = False,
     llm_config: LLMConfig | None = None,
+    calibration: str = "none",
 ) -> dict:
+    """Run ``methods`` and return the results dict.
+
+    ``calibration`` (``none``, ``isotonic`` or ``sigmoid``) is applied to the
+    learned models (TF-IDF and embeddings) before their thresholds. Whatever
+    it is, those two models also get a section comparing all three kinds.
+    """
     msgs = generate(variants_per_template=variants, seed=seed)
     train, test = split(msgs, "train"), split(msgs, "test")
     result: dict = {
@@ -51,6 +58,7 @@ def run(
             "test_scam_share": round(sum(m.y for m in test) / len(test), 4),
         },
         "cost": {"false_negative": cost_fn, "false_positive": cost_fp},
+        "calibration": calibration,
         "environment": {
             "python": platform.python_version(),
             "numpy": np.__version__,
@@ -59,11 +67,12 @@ def run(
         "methods": {},
     }
     kw = {"cost_fn": cost_fn, "cost_fp": cost_fp}
+    learned_kw = kw | {"per_language": True, "calibration": calibration, "compare_calibration": True}
     for name in methods:
         if name == "rules":
             res, _ = evaluate_method(name, RuleClassifier, msgs, learned=False, **kw)
         elif name == "tfidf":
-            res, model = evaluate_method(name, TfidfLogReg, msgs, per_language=True, **kw)
+            res, model = evaluate_method(name, TfidfLogReg, msgs, **learned_kw)
             res["top_features"] = {k: [f for f, _ in v[:10]] for k, v in model.top_features(10).items()}
         elif name == "embed":
             if fake_embeddings:
@@ -73,7 +82,7 @@ def run(
                 label = Path(encoder.model_name).name
             # One memoised encoder shared by every fold, so each text is encoded once.
             memo = MemoEncoder(encoder)
-            res, _ = evaluate_method(name, lambda m=memo: EmbeddingLinear(m), msgs, per_language=True, **kw)
+            res, _ = evaluate_method(name, lambda m=memo: EmbeddingLinear(m), msgs, **learned_kw)
             res["encoder"] = label
         elif name == "llm":
             cfg = llm_config or LLMConfig.from_env()
@@ -110,6 +119,14 @@ def render_markdown(res: dict) -> str:
         f"test: {d['n_test']} messages from {d['test_templates']} held-out templates "
         f"(scam share in test {_pct(d['test_scam_share'])}%)",
         f"- cost assumption: missed scam = {c['false_negative']:g}, false alarm = {c['false_positive']:g}",
+    ]
+    if res.get("calibration", "none") != "none":
+        lines.append(
+            f"- calibration: the learned models' scores pass through {res['calibration']} calibration (fit on "
+            "out-of-fold train scores) before every threshold in the tables below; the rules and the LLM are not "
+            "calibrated"
+        )
+    lines += [
         "",
         "## Held-out templates, threshold tuned on train (out-of-fold, grouped by template)",
         "",
@@ -202,6 +219,7 @@ def render_markdown(res: dict) -> str:
         shown = ", ".join(f"`{k}` {v}" for k, v in list(errs.items())[:8]) or "none"
         lines.append(f"- {_label(name, m)}: {shown}")
     lines += _per_language_section(res)
+    lines += _calibration_section(res)
     extra = []
     if "embed" in res["methods"]:
         extra.append(f"- embedding encoder: `{res['methods']['embed']['encoder']}`")
@@ -210,6 +228,7 @@ def render_markdown(res: dict) -> str:
         extra.append(
             f"- LLM backend: {m['backend']}; parse failures {m['parse_failures']}, call failures {m['call_failures']}"
         )
+    extra.append(f"- calibration applied in the main tables: {res.get('calibration', 'none')}")
     env = res["environment"]
     extra.append(f"- python {env['python']}, numpy {env['numpy']}, scikit-learn {env['scikit_learn']}")
     lines += ["", "## Run details", ""] + extra + [""]
@@ -294,6 +313,104 @@ def _per_language_section(res: dict) -> list[str]:
             ft = m["per_language_threshold"]["fold_thresholds"]
             cells = [", ".join(f"{t:.2f}" for t in ft[k]) for k in ("global", "en", "hi", "hinglish")]
             lines.append(f"| {_label(name, m)} | " + " | ".join(cells) + " |")
+    return lines
+
+
+def _calibration_section(res: dict) -> list[str]:
+    """No calibration vs isotonic vs sigmoid, each followed by the cost-tuned threshold."""
+    rows = {k: v for k, v in res["methods"].items() if "calibration" in v}
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Calibration before the threshold (held-out templates)",
+        "",
+        "Each calibrator is fit on the grouped out-of-fold train scores. The threshold is then tuned with the same "
+        "cost rule on cross-fitted calibrated train scores (each fold mapped by a calibrator fit on the other "
+        "folds). The map applied to test is fit on all out-of-fold train scores; test plays no part. Calibration "
+        "is monotone, so it cannot change how messages are ranked, only where the threshold falls.",
+        "",
+        "| method | calibration | threshold | scam P (95% CI) | scam R (95% CI) | false-alarm rate (95% CI) "
+        "| macro F1 (95% CI) | FN | FP | cost / 1000 msgs (95% CI) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+
+    def ci(v: float, lo_hi: list[float]) -> str:
+        return f"{_pct(v)} ({_pct(lo_hi[0])}-{_pct(lo_hi[1])})"
+
+    for name, m in rows.items():
+        for kind, r in m["calibration"].items():
+            t, sb, b = r["test"], r["test_scores_bootstrap_95"], r["test"]["bootstrap_95"]
+            lines.append(
+                f"| {_label(name, m)} | {kind} | {r['threshold_tuned_on_train']:.2f} | "
+                f"{ci(t['scam']['precision'], sb['precision'])} | {ci(t['scam']['recall'], sb['recall'])} | "
+                f"{ci(r['test_false_alarm_rate'], sb['false_alarm_rate'])} | {ci(t['macro_f1'], b['macro_f1'])} | "
+                f"{t['fn']} | {t['fp']} | "
+                f"{t['cost']['per_1000_messages']:g} ({b['cost_per_1000'][0]:g}-{b['cost_per_1000'][1]:g}) |"
+            )
+    lines += [
+        "",
+        "Probability quality: Brier score and expected calibration error (10 equal-width bins; lower is better). "
+        "Train figures use the cross-fitted out-of-fold scores; test intervals come from the same template "
+        "resamples.",
+        "",
+        "| method | calibration | Brier train | Brier test (95% CI) | ECE train | ECE test (95% CI) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        for kind, r in m["calibration"].items():
+            sb = r["test_scores_bootstrap_95"]
+            lines.append(
+                f"| {_label(name, m)} | {kind} | {r['brier']['train_oof']:.3f} | {r['brier']['test']:.3f} "
+                f"({sb['brier'][0]:.3f}-{sb['brier'][1]:.3f}) | {r['ece']['train_oof']:.3f} | "
+                f"{r['ece']['test']:.3f} ({sb['ece'][0]:.3f}-{sb['ece'][1]:.3f}) |"
+            )
+    lines += [
+        "",
+        "Stability: the threshold each of the 5 out-of-fold train folds would pick on its own, and the spread "
+        "(max - min). Calibrated thresholds are on the calibrated probability scale, so the spreads are not "
+        "directly comparable; the last column is: it applies each fold's threshold to the held-out templates "
+        "(a diagnostic only, never used to choose anything).",
+        "",
+        "| method | calibration | fold thresholds | spread | held-out FN / FP at each fold's threshold |",
+        "|---|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        for kind, r in m["calibration"].items():
+            ft = ", ".join(f"{t:.2f}" for t in r["fold_thresholds"])
+            on_test = ", ".join(f"{d['fn']}/{d['fp']}" for d in r["fold_thresholds_on_test"])
+            lines.append(f"| {_label(name, m)} | {kind} | {ft} | {r['fold_threshold_range']:.2f} | {on_test} |")
+    implied = next(iter(rows.values()))["calibration"]["none"]["at_cost_implied_threshold"]["threshold"]
+    lines += [
+        "",
+        f"With truly calibrated probabilities the cost-optimal cut is cost_fp / (cost_fp + cost_fn) = {implied:g}, "
+        "with no tuning at all. Held-out FN / FP at that fixed cut:",
+        "",
+        "| method | none | isotonic | sigmoid |",
+        "|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        cells = [m["calibration"][k]["at_cost_implied_threshold"] for k in ("none", "isotonic", "sigmoid")]
+        lines.append(f"| {_label(name, m)} | " + " | ".join(f"{d['fn']} / {d['fp']}" for d in cells) + " |")
+    lines += [
+        "",
+        "Paired comparison with no calibration on the same 1000 template resamples (calibrated minus none; a "
+        "negative cost change means calibration is cheaper):",
+        "",
+        "| method | calibration | macro F1 change (95% CI) | cost / 1000 change (95% CI) | draws cheaper / dearer |",
+        "|---|---|---|---|---|",
+    ]
+    for name, m in rows.items():
+        for kind, r in m["calibration"].items():
+            if "vs_none_paired_bootstrap_95" not in r:
+                continue
+            d = r["vs_none_paired_bootstrap_95"]
+            f1a, f1b = d["macro_f1_change"]
+            ca, cb = d["cost_per_1000_change"]
+            lines.append(
+                f"| {_label(name, m)} | {kind} | {100 * f1a:+.1f} to {100 * f1b:+.1f} | {ca:+g} to {cb:+g} | "
+                f"{_pct(d['share_b_cheaper'])}% / {_pct(d['share_b_dearer'])}% |"
+            )
     return lines
 
 

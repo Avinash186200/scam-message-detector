@@ -7,6 +7,7 @@ import json
 import sys
 
 from .detector import METHODS, THRESHOLD_MODES
+from .evaluate import CALIBRATIONS
 
 
 def _add_embed_args(p: argparse.ArgumentParser) -> None:
@@ -36,6 +37,13 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--seed", type=int, default=0)
     e.add_argument("--cost-fn", type=float, default=50.0)
     e.add_argument("--cost-fp", type=float, default=1.0)
+    e.add_argument(
+        "--calibration",
+        choices=CALIBRATIONS,
+        default="none",
+        help="calibrate the learned models' scores on out-of-fold train scores before the threshold "
+        "(a comparison of all three is always written)",
+    )
     _add_embed_args(e)
 
     for name, help_ in (("classify", "classify one message"), ("explain", "explain one message")):
@@ -77,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
             cost_fp=args.cost_fp,
             embed_model=args.embed_model,
             fake_embeddings=args.fake_embeddings,
+            calibration=args.calibration,
         )
         write(res, args.out)
         for name, m in res["methods"].items():

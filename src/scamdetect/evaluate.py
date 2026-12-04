@@ -18,6 +18,13 @@ Protocol
   cost rule. The language comes from ``lang.detect_language``, never from the
   label, so the test set is routed exactly as a live message would be. The
   result is compared with the global threshold on the same template resamples.
+- Calibration (optional): an isotonic or sigmoid (Platt) map from the model
+  score to a probability is fit on the same grouped out-of-fold train scores,
+  and the threshold is then chosen on calibrated scores with the same cost
+  rule. The calibrated train scores used to pick the threshold are cross-fitted
+  (fold k is mapped by a calibrator fit on the other folds), so neither the
+  calibrator nor the threshold sees a score it was fit on, and test plays no
+  part. The map applied to test is fit on all out-of-fold train scores.
 """
 
 from __future__ import annotations
@@ -27,6 +34,8 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 
 import numpy as np
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 
 from .generate import Message, split
@@ -34,6 +43,79 @@ from .lang import detect_language
 from .templates import LANGUAGES
 
 CLASSES = ("scam", "legit")
+CALIBRATIONS = ("none", "isotonic", "sigmoid")
+
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+class Calibrator:
+    """Monotone map from a model score to a calibrated probability of "scam".
+
+    ``isotonic`` fits a non-decreasing step function. ``sigmoid`` is Platt
+    scaling: a one-feature logistic regression on the logit of the score (for
+    a logistic-regression model that logit is its decision value). ``none``
+    is the identity, so callers need no special case.
+    """
+
+    def __init__(self, kind: str = "none"):
+        if kind not in CALIBRATIONS:
+            raise ValueError(f"calibration must be one of {CALIBRATIONS}")
+        self.kind = kind
+        self._model = None
+
+    def fit(self, p: Sequence[float], y: Sequence[int]) -> Calibrator:
+        p, y = np.asarray(p, dtype=float), np.asarray(y, dtype=int)
+        if self.kind == "isotonic":
+            self._model = IsotonicRegression(y_min=0.0, y_max=1.0, increasing=True, out_of_bounds="clip").fit(p, y)
+        elif self.kind == "sigmoid":
+            # effectively unregularised: two parameters fit on about a thousand scores
+            self._model = LogisticRegression(C=1e6, max_iter=1000).fit(_logit(p)[:, None], y)
+        return self
+
+    def transform(self, p: Sequence[float]) -> np.ndarray:
+        p = np.asarray(p, dtype=float)
+        if self.kind == "none":
+            return p
+        if self._model is None:
+            raise RuntimeError("fit the calibrator first")
+        if self.kind == "isotonic":
+            return self._model.predict(p)
+        return self._model.predict_proba(_logit(p)[:, None])[:, 1]
+
+
+def cross_fit_calibrated(kind: str, y: Sequence[int], p: Sequence[float], folds: Sequence[np.ndarray]) -> np.ndarray:
+    """Calibrate each fold's out-of-fold scores with a calibrator fit on the other folds only."""
+    y, p = np.asarray(y, dtype=int), np.asarray(p, dtype=float)
+    out = p.copy()
+    if kind == "none":
+        return out
+    for va in folds:
+        rest = np.ones(len(p), dtype=bool)
+        rest[va] = False
+        out[va] = Calibrator(kind).fit(p[rest], y[rest]).transform(p[va])
+    return out
+
+
+def brier(y: Sequence[int], p: Sequence[float]) -> float:
+    y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+    return float(np.mean((p - y) ** 2)) if len(y) else 0.0
+
+
+def ece(y: Sequence[int], p: Sequence[float], bins: int = 10) -> float:
+    """Expected calibration error: |mean score - share of scams| per equal-width bin, weighted by bin size."""
+    y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+    if not len(y):
+        return 0.0
+    idx = np.minimum((p * bins).astype(int), bins - 1)
+    total = 0.0
+    for b in range(bins):
+        m = idx == b
+        if m.any():
+            total += m.sum() * abs(p[m].mean() - y[m].mean())
+    return float(total / len(y))
 
 
 def binary_report(y_true: Sequence[int], y_pred: Sequence[int]) -> dict:
@@ -217,6 +299,91 @@ def paired_template_bootstrap(
     }
 
 
+def score_bootstrap(
+    msgs: list[Message], p: Sequence[float], pred: Sequence[int], reps: int = 1000, seed: int = 0
+) -> dict:
+    """95% intervals for scam precision, recall, false-alarm rate, Brier score and ECE, on whole-template resamples.
+
+    Same draws as ``template_bootstrap`` for the same ``seed``.
+    """
+    y = np.array([m.y for m in msgs])
+    p, yp = np.asarray(p, dtype=float), np.asarray(pred)
+    vals: dict[str, list[float]] = {k: [] for k in ("precision", "recall", "false_alarm_rate", "brier", "ece")}
+    for idx in _template_resamples(msgs, reps, seed):
+        r = binary_report(y[idx], yp[idx])
+        vals["precision"].append(r["scam"]["precision"])
+        vals["recall"].append(r["scam"]["recall"])
+        vals["false_alarm_rate"].append(_false_alarm_rate(r))
+        vals["brier"].append(brier(y[idx], p[idx]))
+        vals["ece"].append(ece(y[idx], p[idx]))
+    return {k: [round(float(x), 4) for x in np.percentile(v, [2.5, 97.5])] for k, v in vals.items()}
+
+
+def _fn_fp(y: np.ndarray, flagged: np.ndarray) -> dict:
+    return {"fn": int(((y == 1) & ~flagged).sum()), "fp": int(((y == 0) & flagged).sum())}
+
+
+def _false_alarm_rate(rep: dict) -> float:
+    (tn, fp), _ = rep["confusion"]["matrix"]
+    return fp / (tn + fp) if tn + fp else 0.0
+
+
+def calibration_result(
+    train: list[Message],
+    test: list[Message],
+    p_train_oof: Sequence[float],
+    p_test: Sequence[float],
+    folds: list[np.ndarray],
+    cost_fn: float,
+    cost_fp: float,
+) -> dict:
+    """Compare no calibration with isotonic and sigmoid calibration, each followed by the cost-tuned threshold.
+
+    For each kind: the threshold tuned on cross-fitted calibrated out-of-fold
+    train scores, the threshold each fold alone would pick (the stability
+    question), held-out metrics with template-bootstrap intervals, Brier score
+    and ECE on train (cross-fitted) and test, and a paired comparison with no
+    calibration on the same template resamples.
+
+    Two diagnostics that are never used to choose anything: the FN and FP on
+    test at each fold's threshold (a scale-free view of how much the fold
+    choice matters), and the result at the cost-implied threshold
+    ``cost_fp / (cost_fp + cost_fn)``, which is the cost-optimal cut for
+    probabilities that are truly calibrated.
+    """
+    y_tr = np.array([m.y for m in train])
+    y_te = np.array([m.y for m in test])
+    p_oof, p_te = np.asarray(p_train_oof, dtype=float), np.asarray(p_test, dtype=float)
+    out: dict = {}
+    pred_none = None
+    implied = cost_fp / (cost_fp + cost_fn)
+    for kind in CALIBRATIONS:
+        cal_oof = cross_fit_calibrated(kind, y_tr, p_oof, folds)
+        cal_te = Calibrator(kind).fit(p_oof, y_tr).transform(p_te)
+        thr = best_threshold(y_tr, cal_oof, cost_fn, cost_fp)
+        pred = (cal_te >= thr).astype(int)
+        rep = full_report(test, cal_te.tolist(), thr, cost_fn, cost_fp)
+        fold_thr = [best_threshold(y_tr[va], cal_oof[va], cost_fn, cost_fp) for va in folds]
+        res = {
+            "threshold_tuned_on_train": thr,
+            "fold_thresholds": fold_thr,
+            "fold_threshold_range": round(max(fold_thr) - min(fold_thr), 2),
+            "fold_thresholds_on_test": [_fn_fp(y_te, cal_te >= t) for t in fold_thr],
+            "at_cost_implied_threshold": {"threshold": round(implied, 4)} | _fn_fp(y_te, cal_te >= implied),
+            "test": rep,
+            "test_false_alarm_rate": round(_false_alarm_rate(rep), 4),
+            "test_scores_bootstrap_95": score_bootstrap(test, cal_te, pred),
+            "brier": {"train_oof": round(brier(y_tr, cal_oof), 4), "test": round(brier(y_te, cal_te), 4)},
+            "ece": {"train_oof": round(ece(y_tr, cal_oof), 4), "test": round(ece(y_te, cal_te), 4)},
+        }
+        if kind == "none":
+            pred_none = pred
+        else:
+            res["vs_none_paired_bootstrap_95"] = paired_template_bootstrap(test, pred_none, pred, cost_fn, cost_fp)
+        out[kind] = res
+    return out
+
+
 def random_split(msgs: list[Message], test_frac: float, seed: int = 0) -> tuple[list[Message], list[Message]]:
     rng = random.Random(seed)
     idx = list(range(len(msgs)))
@@ -235,17 +402,40 @@ def evaluate_method(
     learned: bool = True,
     leakage_check: bool = True,
     per_language: bool = False,
+    calibration: str = "none",
+    compare_calibration: bool = False,
 ) -> tuple[dict, object]:
+    """Score one method on the held-out templates.
+
+    ``calibration`` other than ``"none"`` maps the learned model's scores
+    through a calibrator fit on the out-of-fold train scores before every
+    threshold (tuned, 0.5 and per-language). ``compare_calibration`` adds a
+    ``calibration`` section comparing all three kinds on the raw scores,
+    whatever ``calibration`` is. Both need a learned model.
+    """
+    if calibration not in CALIBRATIONS:
+        raise ValueError(f"calibration must be one of {CALIBRATIONS}")
+    if (calibration != "none" or compare_calibration) and not learned:
+        raise ValueError("calibration needs out-of-fold scores, so it only applies to learned models")
     train, test = split(msgs, "train"), split(msgs, "test")
     y_train = [m.y for m in train]
+    folds = grouped_folds(train) if learned else None
     if learned:
         p_train_oof = out_of_fold(make_model, train)
     else:
         p_train_oof = make_model().predict_proba([m.text for m in train])
-    tuned = best_threshold(y_train, p_train_oof, cost_fn, cost_fp)
 
     model = make_model().fit([m.text for m in train], y_train)
     p_test = model.predict_proba([m.text for m in test])
+    cal_section = None
+    if compare_calibration:
+        cal_section = calibration_result(train, test, p_train_oof, p_test, folds, cost_fn, cost_fp)
+    if calibration != "none":
+        raw_oof = p_train_oof
+        p_train_oof = cross_fit_calibrated(calibration, y_train, raw_oof, folds).tolist()
+        p_test = Calibrator(calibration).fit(raw_oof, y_train).transform(p_test).tolist()
+    tuned = best_threshold(y_train, p_train_oof, cost_fn, cost_fp)
+
     out = {
         "method": name,
         "threshold_tuned_on_train": tuned,
@@ -262,8 +452,10 @@ def evaluate_method(
         out["random_split_at_0.5"] = binary_report([m.y for m in r_test], [int(p >= 0.5) for p in p2])
     if per_language:
         out["per_language_threshold"] = per_language_result(
-            train, test, p_train_oof, p_test, tuned, cost_fn, cost_fp, folds=grouped_folds(train) if learned else None
+            train, test, p_train_oof, p_test, tuned, cost_fn, cost_fp, folds=folds
         )
+    if cal_section is not None:
+        out["calibration"] = cal_section
     return out, model
 
 
