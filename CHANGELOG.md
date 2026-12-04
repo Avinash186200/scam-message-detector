@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Per-language decision thresholds (`en` / `hi` / `hinglish`) for the learned models. Each is tuned on the same grouped out-of-fold train scores with the same 50:1 cost as the global threshold; nothing is tuned on test.
+- Per-language decision thresholds (`en` / `hi` / `hinglish`), reported for TF-IDF + logistic regression and the embedding model; the rules and the mock LLM keep the global threshold in the results, though the CLI and API accept the mode for every method. Each is tuned on the same grouped out-of-fold train scores with the same 50:1 cost as the global threshold; nothing is tuned on test.
 - `lang.detect_language`: a script-and-keyword guess that routes a message to its language's threshold at prediction time, so the label is never used.
 - A results section comparing per-language with global thresholds for TF-IDF and the embedding model: held-out metrics with template-level bootstrap intervals, a paired bootstrap on the same template resamples, and the threshold each out-of-fold train fold would pick on its own. Every existing number in `results/` is unchanged.
 - `--threshold-mode global|per_language` for `classify` and `explain`, and `SCAMDETECT_THRESHOLD_MODE` for the API. The default is `global`. Responses now include the detected `language` and the `threshold_mode`.
