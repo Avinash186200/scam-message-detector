@@ -62,7 +62,20 @@ For TF-IDF and the embedding model, `evaluate_method(..., per_language=True)` al
 - **Routing never uses the label.** `lang.detect_language` guesses the language from the text: more Devanagari than Latin letters (links ignored) means `hi`; otherwise two or more common Hindi words in Roman letters ("hai", "ke", "nahi", "aap"...) mean `hinglish` (one is enough in a message of five words or fewer); otherwise `en`. The test set is routed the same way a live message would be. On the synthetic data the guess matches the generator on every message; real text would be messier.
 - **Both rules are compared on the same draws.** `paired_template_bootstrap` scores the global and the per-language predictions on the same 1000 template resamples and reports the change in macro F1 and cost. `fold_thresholds` records what each of the five out-of-fold train folds would pick on its own, which shows how much the choice moves.
 
-The results are in the last section of `RESULTS.md`. Per-language thresholds cut false alarms for both models with no extra misses, but the intervals overlap and the per-fold thresholds vary widely (the English threshold for the embedding model ranges from 0.28 to 0.82). The paired comparison is favourable partly by construction: the Hindi threshold equals the global one and the others are higher, so per-language thresholds flag a subset of what the global threshold flags.
+The results are in the per-language section of `RESULTS.md`. Per-language thresholds cut false alarms for both models with no extra misses, but the intervals overlap and the per-fold thresholds vary widely (the English threshold for the embedding model ranges from 0.28 to 0.82). The paired comparison is favourable partly by construction: the Hindi threshold equals the global one and the others are higher, so per-language thresholds flag a subset of what the global threshold flags.
+
+### Calibration before the threshold
+
+For the same two models, `evaluate_method(..., compare_calibration=True)` (which `scamdetect evaluate` always sets) compares three ways of turning scores into a decision: no calibration, isotonic regression, and Platt (sigmoid) scaling, a one-feature logistic regression on the logit of the score. `evaluate.Calibrator` holds both maps.
+
+- **The calibrator only sees train out-of-fold scores.** It is fit on the same grouped out-of-fold scores the threshold rule uses.
+- **The threshold is picked on scores the calibrator was not fit on.** `cross_fit_calibrated` maps each of the five folds with a calibrator fit on the other four, and the cost rule runs on those scores. Picking the threshold on in-sample calibrated scores would almost be a no-op: calibration is monotone, so any cut on calibrated scores is a cut on raw scores.
+- **The map applied to test is fit on all out-of-fold train scores**, the same way the threshold is.
+- **What is reported.** Held-out precision, recall and false-alarm rate with template-bootstrap intervals; Brier score and expected calibration error (ECE, 10 equal-width bins) before and after; the threshold each fold would pick alone, and what that threshold does on the held-out templates (a check only, never used to choose anything); the result at the cost-implied cut `cost_fp / (cost_fp + cost_fn)`; and a paired bootstrap against no calibration.
+
+`tests/test_calibration.py` checks the leakage rules directly. It spies on `Calibrator.fit` and asserts that every call receives the train out-of-fold scores, or those scores minus one fold. Flipping every label in a fold leaves that fold's calibrated scores unchanged, and flipping every test label leaves every threshold unchanged.
+
+The result is negative for the decision. Isotonic roughly halved TF-IDF's held-out ECE (0.113 to 0.049), but the false alarms barely moved (46 to 45 for TF-IDF, 225 to 222 for the embedding model). Sigmoid added false alarms (66 and 248), and the per-fold thresholds did not get more stable. The one practical gain: with isotonic calibration, the fixed cut 1/(1+50) gives the same held-out result as the tuned threshold, so the tuning step could be dropped. `--calibration isotonic|sigmoid` applies a calibrator in the main tables, and in `classify`, `explain` and the API (`SCAMDETECT_CALIBRATION`). The default is `none`.
 
 `--cost-fn` and `--cost-fp` change the cost ratio. The outputs are `metrics.json` (everything) and `RESULTS.md` (tables) in the `--out` folder. The default is `results/`, which holds the committed numbers, so only write there when you mean to regenerate them.
 
@@ -74,7 +87,8 @@ The results are in the last section of `RESULTS.md`. Per-language thresholds cut
 - **Cost per 1000 messages:** compare it with the two trivial policies printed under the table. Flagging everything costs 521.6; flagging nothing costs 23,920.
 - **95% intervals:** these come from resampling whole test templates, 1000 times.
 - **Errors by template:** shows which held-out scripts a model gets wrong. Errors arrive in blocks of up to 12, one block per template, which is why the intervals are wide.
-- **Per-language thresholds:** the last section puts the per-language rule next to the global one for TF-IDF and the embedding model, with the paired comparison and the per-fold thresholds.
+- **Per-language thresholds:** a later section puts the per-language rule next to the global one for TF-IDF and the embedding model, with the paired comparison and the per-fold thresholds.
+- **Calibration:** the last section compares no calibration, isotonic and sigmoid for the same two models: decisions with intervals, Brier and ECE, per-fold thresholds, and the paired comparison.
 
 ### Why the scores look high, and why we still trust the ranking only loosely
 
@@ -108,7 +122,7 @@ curl -s localhost:8000/classify -H 'content-type: application/json' \
   -d '{"text": "Congratulations! You won Rs 25,00,000 in the lucky draw. Pay Rs 4,500 tax to claim."}'
 ```
 
-On first use, the API trains the method named in `SCAMDETECT_METHOD` (default `tfidf`) from the generator, including the out-of-fold threshold. This takes a few seconds. `SCAMDETECT_THRESHOLD` overrides the threshold. `SCAMDETECT_THRESHOLD_MODE=per_language` (the CLI flag is `--threshold-mode per_language`) uses one threshold per detected language instead of the global one; the response then shows the `language` and the `threshold` that applied. Input is limited to 2,000 characters.
+On first use, the API trains the method named in `SCAMDETECT_METHOD` (default `tfidf`) from the generator, including the out-of-fold threshold. This takes a few seconds. `SCAMDETECT_THRESHOLD` overrides the threshold. `SCAMDETECT_THRESHOLD_MODE=per_language` (the CLI flag is `--threshold-mode per_language`) uses one threshold per detected language instead of the global one; the response then shows the `language` and the `threshold` that applied. `SCAMDETECT_CALIBRATION=isotonic` or `sigmoid` calibrates the score first (`tfidf` and `embed` only). The settings are checked at start-up: an invalid value, or a conflicting pair such as `SCAMDETECT_THRESHOLD` with `per_language`, stops the server with a message that names the variable. Input is limited to 2,000 characters.
 
 ## 7. Using a real LLM
 

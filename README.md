@@ -111,8 +111,35 @@ The global threshold is set by the hardest language, so we also tried one thresh
 - **It helped on this test set, but the intervals overlap.** Both models flag fewer legitimate messages and miss no more scams. For both models the 95% intervals of the global and per-language results overlap, so on their own they do not show a real difference.
 - **The paired comparison looks better than it is.** On the same 1000 template resamples, per-language costs less in 96.7% of draws for TF-IDF (cost change -89.5 to +0 per 1000) and in all of them for the embedding model (-155.2 to -49.1). But that is close to built in: in both models the Hindi threshold equals the global one and the other two are higher, so per-language thresholds flag a subset of what the global threshold flags. It can only cost more if a raised threshold lets a scam through, and no held-out scam message scored in that gap.
 - **The thresholds are not stable.** Tuned on one out-of-fold train fold at a time, the English threshold ranges from 0.40 to 0.64 for TF-IDF and from 0.28 to 0.82 for the embedding model. The bootstrap resamples test templates only, so it leaves out this uncertainty from picking thresholds on about 34 train templates per language.
-- **It does not fix the embedding model.** Its Hindi and Hinglish legitimate messages are still flagged far too often (legit F1 40.6 and 45.7), and it stays well below its own 91.0 macro F1 at 0.5. Probability calibration is still on the roadmap.
+- **It does not fix the embedding model.** Its Hindi and Hinglish legitimate messages are still flagged far too often (legit F1 40.6 and 45.7), and it stays well below its own 91.0 macro F1 at 0.5. Calibration did not fix it either (next section).
 - **The default stays global.** Per-language thresholds are an option (`--threshold-mode per_language`, or `SCAMDETECT_THRESHOLD_MODE=per_language` for the API). The language guess matched the generator on every synthetic message; real text would be messier, and a misrouted message gets another language's threshold.
+
+**Follow-up: calibration before the threshold**
+
+The roadmap asked whether calibrating the scores first makes the threshold more stable. We fit isotonic regression and Platt (sigmoid) scaling on the same grouped out-of-fold train scores, then tuned the threshold on calibrated scores with the same 50:1 cost. The train scores used to pick the threshold are cross-fitted: each fold is mapped by a calibrator fit on the other four folds, so neither step sees a score it was fit on, and nothing touches test. Full tables are in [results/RESULTS.md](results/RESULTS.md); CI reruns the TF-IDF rows.
+
+| method | calibration | threshold | scam R | false-alarm rate (95% CI) | macro F1 (95% CI) | FN | FP | Brier, test | ECE, test (95% CI) |
+|---|---|---|---|---|---|---|---|---|---|
+| (b) TF-IDF + LR | none | 0.24 | 100.0 | 14.6 (3.7-28.8) | 92.3 (84.2-98.0) | 0 | 46 | 0.052 | 0.113 (0.090-0.163) |
+| (b) TF-IDF + LR | isotonic | 0.06 | 100.0 | 14.3 (3.6-28.1) | 92.5 (84.3-98.0) | 0 | 45 | 0.051 | 0.049 (0.011-0.113) |
+| (b) TF-IDF + LR | sigmoid | 0.02 | 100.0 | 21.0 (7.4-36.5) | 89.0 (80.4-96.3) | 0 | 66 | 0.045 | 0.046 (0.013-0.107) |
+| (c) embeddings + LR | none | 0.08 | 100.0 | 71.7 (57.1-84.0) | 58.0 (47.4-69.5) | 0 | 225 | 0.085 | 0.093 (0.076-0.153) |
+| (c) embeddings + LR | isotonic | 0.04 | 100.0 | 70.7 (55.8-83.0) | 58.8 (48.2-70.1) | 0 | 222 | 0.080 | 0.086 (0.053-0.136) |
+| (c) embeddings + LR | sigmoid | 0.02 | 100.0 | 79.0 (64.8-89.5) | 52.3 (41.3-64.0) | 0 | 248 | 0.078 | 0.071 (0.058-0.127) |
+
+Threshold stability, as the threshold each out-of-fold train fold would pick on its own:
+
+| method | none | isotonic | sigmoid |
+|---|---|---|---|
+| (b) TF-IDF + LR | 0.24 to 0.54 | 0.06 to 0.60 | 0.02 to 0.74 |
+| (c) embeddings + LR | 0.08 to 0.34 | 0.04 to 0.30 | 0.02 to 0.28 |
+
+- **Calibration did not make the threshold more stable.** For TF-IDF the per-fold range got wider (0.30 wide uncalibrated, 0.54 isotonic, 0.72 sigmoid); for the embedding model it stayed 0.26 wide. The two scales differ, so we also applied each fold's threshold to the held-out templates, as a check only. Uncalibrated TF-IDF misses 12 scams with one fold's threshold; isotonic misses 11-12 with two. Embedding false alarms range from 86 to 225 uncalibrated (one fold's threshold also misses a scam) and from 97 to 222 with isotonic. Calibration is monotone: it cannot reorder messages, only move the cut. The instability comes from which hard templates land in each fold, and calibration does not change that.
+- **It did not improve the decision.** Isotonic changed one false alarm for TF-IDF (46 to 45) and three for the embedding model (225 to 222); on paired resamples it was never worse, but the 95% interval of the saving is 0 to 5.1 per 1000 messages for TF-IDF and 0 to 11.4 for the embedding model. Sigmoid made both worse (66 and 248 false alarms); the separate intervals overlap, but it cost more in 99.4% and 100% of the paired draws. Its tuned threshold sits at 0.02, the bottom of the search grid.
+- **It did improve the probabilities, mainly for TF-IDF.** TF-IDF's held-out expected calibration error (ECE) fell from 0.113 to 0.049 (isotonic) and 0.046 (sigmoid). The intervals still overlap a little, so on 51 templates this is suggestive, not proven. Brier scores barely moved. For the embedding model the ECE change (0.093 to 0.086 and 0.071) is inside the noise.
+- **Why the embedding model is not fixed.** Its out-of-fold train scores were already fairly well calibrated (ECE 0.044). The trouble is on held-out templates (ECE 0.093): the scores shift between seen and unseen wording, and a map fit on train cannot see that.
+- **One practical gain.** With calibrated probabilities the cost-optimal cut needs no tuning: it is 1/(1+50) = 0.0196. With isotonic calibration that fixed cut gives the same held-out result as the tuned threshold (TF-IDF 0 misses and 45 false alarms, embeddings 0 and 224). On uncalibrated scores it flags almost everything (314 and 297 of 314 legitimate messages). This removes the tuning step, but not the uncertainty above.
+- **The default stays uncalibrated.** Calibration is an option for the learned models: `--calibration isotonic|sigmoid` for `evaluate`, `classify` and `explain`, or `SCAMDETECT_CALIBRATION` for the API.
 
 Explanation output from the CLI:
 
@@ -143,7 +170,7 @@ What to do:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 66 tests, under a minute on a laptop CPU, no network
+pytest -q                                   # 96 tests, about a minute on a laptop CPU, no network
 
 scamdetect generate --out data/messages.jsonl          # 1,808 synthetic messages
 scamdetect evaluate --methods rules,tfidf,llm --out /tmp/results   # embedding row omitted
@@ -153,6 +180,7 @@ scamdetect evaluate --out /tmp/results                 # all four methods; a few
 
 scamdetect classify "Your KYC is pending, account will be blocked today. Update: http://kyc-update-now.example/x1"
 scamdetect classify "Aapka parcel customs pe ruka hai, fee bharo" --threshold-mode per_language
+scamdetect classify "Aapka parcel customs pe ruka hai, fee bharo" --calibration isotonic
 scamdetect explain  "आपका आधार मनी लॉन्ड्रिंग केस से जुड़ा है, तुरंत पैसे भेजें"
 scamdetect serve                                       # http://127.0.0.1:8000/docs
 ```
@@ -184,12 +212,12 @@ src/scamdetect/
   models.py      (b) TF-IDF + LR, (c) embedding encoder + linear head, hashing stand-in
   llm.py         (d) httpx chat adapter, mock transport, LLM classifier
   explain.py     (e) red flags + fixed safety advice
-  evaluate.py    metrics, cost, threshold tuning (global or per language), bootstrap, leakage check
+  evaluate.py    metrics, cost, calibration, threshold tuning (global or per language), bootstrap, leakage check
   lang.py        en / hi / hinglish guess used to route per-language thresholds
   report.py      runs every method, writes results/
   detector.py    trained model + threshold + explainer, shared by CLI and API
   api.py, cli.py
-tests/           66 tests; no network, no model download
+tests/           96 tests; no network, no model download
 results/         metrics.json and RESULTS.md from the last full run
 docs/walkthrough.md
 ```
@@ -200,7 +228,7 @@ docs/walkthrough.md
 - **The held-out score is still optimistic.** Test templates share slot values with training (placeholder bank names, amount formats, masked number shapes) and were written in the same style. Some of that style still leaks: "and"/"और" are top scam features. Only real labelled data would show the true gap.
 - **The rule baseline had help.** The rule patterns were written with every template in view, test templates included.
 - **The class balance is unrealistic.** The test set is 48% scams. Real inboxes hold far fewer, so precision would be lower at the same threshold. The cost figures assume this mix.
-- **The 50:1 cost ratio is an assumption.** Change it with `--cost-fn` and `--cost-fp`. The tuned thresholds also proved fragile, as row (c) shows.
+- **The 50:1 cost ratio is an assumption.** Change it with `--cost-fn` and `--cost-fp`. The tuned thresholds also proved fragile, as row (c) shows, and calibrating the scores first did not make them steadier.
 - **No real LLM was evaluated.** Row (d) is the mock. A real model would need its own evaluation, and also checks for prompt injection, latency and cost per message.
 - **Explanations are partly English-only.** Advice switches to Hindi for Devanagari text, but the rule red-flag descriptions are in English, and Hinglish text gets English advice.
 - **Not a safety product.** This is a study and demo. Anyone who has lost money should call 1930 or report at cybercrime.gov.in.
