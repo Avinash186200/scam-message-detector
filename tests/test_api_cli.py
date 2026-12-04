@@ -147,3 +147,42 @@ def test_api_threshold_mode_from_env(monkeypatch):
         assert r["threshold"] == api.get_detector().lang_thresholds["hi"]
     finally:
         api.get_detector.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "env, needle",
+    [
+        ({"SCAMDETECT_THRESHOLD": "0.3", "SCAMDETECT_THRESHOLD_MODE": "per_language"}, "cannot be combined"),
+        ({"SCAMDETECT_THRESHOLD": "high"}, "is not a number"),
+        ({"SCAMDETECT_THRESHOLD": "1.5"}, "between 0 and 1"),
+        ({"SCAMDETECT_THRESHOLD": "nan"}, "between 0 and 1"),
+        ({"SCAMDETECT_THRESHOLD_MODE": "per_word"}, "SCAMDETECT_THRESHOLD_MODE"),
+        ({"SCAMDETECT_METHOD": "bert"}, "SCAMDETECT_METHOD"),
+    ],
+)
+def test_api_settings_reject_bad_env(env, needle):
+    with pytest.raises(api.ConfigError, match=needle):
+        api.settings_from_env(env)
+
+
+def test_api_settings_defaults_and_valid_values():
+    assert api.settings_from_env({}) == {"method": "tfidf", "threshold": None, "threshold_mode": "global"}
+    s = api.settings_from_env({"SCAMDETECT_METHOD": "rules", "SCAMDETECT_THRESHOLD": " 0.4 "})
+    assert s == {"method": "rules", "threshold": 0.4, "threshold_mode": "global"}
+
+
+def test_api_conflicting_env_fails_at_startup_and_never_500s(monkeypatch):
+    monkeypatch.setenv("SCAMDETECT_THRESHOLD", "0.3")
+    monkeypatch.setenv("SCAMDETECT_THRESHOLD_MODE", "per_language")
+    api.get_detector.cache_clear()
+    try:
+        # with the lifespan hook (how uvicorn runs it): start-up stops with the message
+        with pytest.raises(api.ConfigError, match="cannot be combined"):
+            with TestClient(api.app):
+                pass
+        # without it: the request gets a 503 that says what is wrong, not a bare 500
+        r = TestClient(api.app).post("/classify", json={"text": SCAM})
+        assert r.status_code == 503
+        assert "SCAMDETECT_THRESHOLD" in r.json()["detail"]
+    finally:
+        api.get_detector.cache_clear()
